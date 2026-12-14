@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c0f21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Moonling">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Moonling</title>
+<meta name="claude:search" content="A clickable prototype of a period tracker with a pixel-art pet. You log period days and symptoms, hatch a creature from an egg, pet it, and care for it during your period while it gathers resources the rest of the cycle. Visit rooms of its house, a berry garden to plant seeds, a hot spring and a tea house shop, and invite friends. Cozy pixel style, in the spirit of a Tamagotchi combined with a cycle tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root,:root[data-theme]{color-scheme:dark;
+--bg:#1c0f21;--ink:#f9e9f0;--soft:#d2b3cf;--card:#2a172f;--line:#4a2a52;--acc:#ff6f9a;
+--acc2:#e3b8ff;--chip:#3a2141;--per:#e8467c;--ovu:#f2b33d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#140a18;border-top:3px solid #4a2a52;padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs a{display:grid;justify-items:center;gap:2px;padding:8px 2px;min-height:64px;color:#c9a9c6;text-decoration:none;font-family:"Pixelify Sans",monospace;font-size:14px}
+.tabs a img{width:28px;height:28px;image-rendering:pixelated;opacity:.6}
+.tabs a[aria-current=page]{color:#fff;background:#2b1433}
+.tabs a[aria-current=page] img{opacity:1}
+.view-t[hidden]{display:none}
+.big{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.big img{width:clamp(120px,30vw,180px);image-rendering:pixelated;background:#3e1d49;border-radius:18px;border:4px solid #120816;padding:12px}
+@media(max-width:460px){.big{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
+#fview{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated}
+.fhouse{border:4px solid #120816;border-radius:18px;overflow:hidden;background:#120816}
+.fhouse .bubble{border-top:3px solid #120816}
+.fcard{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center}
+.fcard img{width:72px;height:72px;image-rendering:pixelated;object-fit:contain;background:var(--chip);border-radius:14px}
+.mini{display:flex;height:10px;border-radius:4px;overflow:hidden;gap:2px;margin-top:6px;position:relative}
+.mini i{display:block;height:100%}
+.mini b{position:absolute;top:-3px;width:6px;height:16px;margin-left:-3px;border:2px solid #fff;border-radius:2px}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.sw input{width:22px;height:22px;accent-color:#ff6f9a}
+h1,h2,h3,.px{font-family:"Pixelify Sans",ui-monospace,monospace;font-weight:700;line-height:1.05;margin:0}
+p{margin:0}
+img.ic{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:#2b1433;color:#fbe9f0}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand h1{font-size:clamp(32px,5vw,44px);color:#ff9bbd}
+.brand span{color:#c9a9c6;font-size:14px}
+.nav{display:flex;align-items:center;gap:6px}
+.nav b{font-family:"Pixelify Sans",monospace;font-weight:500;font-size:17px;min-width:8.5em;text-align:center}
+.top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;border:4px solid #120816;border-radius:18px;overflow:hidden;background:#120816}
+.view{position:relative}
+#scene{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;cursor:pointer;touch-action:manipulation}
+.tag{position:absolute;top:10px;left:10px;background:rgba(18,8,22,.8);color:#fff;border-radius:8px;padding:6px 10px;font-family:"Pixelify Sans",monospace;font-size:17px;pointer-events:none}
+.tag small{color:#ffb3cb;font-size:15px}
+.dots{position:absolute;top:18px;right:12px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.dots i{width:10px;height:10px;border-radius:2px;background:rgba(255,255,255,.45);border:2px solid #120816}
+.dots i.on{background:#fff}
+.arr{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:56px;border:3px solid #120816;background:rgba(255,248,250,.92);color:#2e1630;border-radius:10px;font-size:26px;font-weight:800;cursor:pointer;line-height:1}
+.arr.l{left:8px}.arr.r{right:8px}
+.arr[hidden]{display:none}
+#scene.deco{touch-action:none;cursor:grab}
+.pnav{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;background:#2b1433;border-top:3px solid #120816;scrollbar-width:none}
+.pnav button{flex:none;min-height:40px;padding:0 12px;border-radius:10px;border:2px solid #120816;background:#3a2141;color:#f9e9f0;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.pnav button img{width:18px;height:18px;image-rendering:pixelated}
+.pnav button[aria-current=true]{background:#ff6f9a;color:#fff}
+.pnav button.lockd{color:#a88aa6}
+.dlist{display:grid;gap:6px}
+.dlist div{display:flex;align-items:center;gap:8px;justify-content:space-between;background:#2b1433;border-radius:10px;padding:4px 4px 4px 8px}
+.dlist span{display:flex;align-items:center;gap:8px}
+.dlist img{width:24px;height:24px;image-rendering:pixelated}
+.bubble{background:#2b1433;color:#f9e9f0;border-top:3px solid #120816;padding:8px 12px;font-size:15px;font-weight:600}
+.pl{background:#341a3d;color:var(--ink);padding:12px;border-top:2px dashed #5a3466;display:grid;gap:10px}
+.pl .px{font-size:20px}
+.lock{opacity:.5}
+.quick{background:#341a3d;color:var(--ink);padding:8px;border-top:3px solid #120816;display:grid;gap:6px}
+.quick[hidden]{display:none}
+.quick .qh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;color:var(--soft)}
+.quick .qh img{width:22px;height:22px;image-rendering:pixelated}
+.qr{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:6px}
+.qr .btn{flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;min-height:60px;font-size:13px;line-height:1.1;text-align:center}
+.qr .btn small{font-size:12px}
+.qr .btn img.ic{width:26px;height:26px}
+.trk{background:#3e1d49;border-radius:18px;padding:clamp(16px,2.4vw,26px);display:grid;gap:16px}
+.trk .lab{color:#d6b3d2;font-size:15px}
+.trk h2{font-size:clamp(34px,4.6vw,48px);color:#fff}
+.trk .sub{color:#f3d7e6}
+.cbar{position:relative;display:flex;height:22px;border-radius:6px;border:3px solid #120816;background:#120816;gap:2px}
+.cbar i{display:block;height:100%}
+.cbar .mk{position:absolute;top:-12px;width:14px;height:44px;margin-left:-7px;border:3px solid #fff;border-radius:4px;box-shadow:0 0 0 2px #120816}
+.phs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.phs div{border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.06);border:2px solid transparent;font-size:14px;line-height:1.3}
+.phs div b{display:block;font-size:15px;color:#fff}
+.phs div.on{border-color:#fff;background:rgba(255,255,255,.14)}
+.phs s{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;text-decoration:none}
+.fine{font-size:13px;color:#c9a9c6}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:3px solid #120816;background:var(--acc);color:#fff;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 3px 0 #120816;display:inline-flex;align-items:center;gap:8px}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #120816}
+.btn.alt{background:#fff8fa;color:#2e1630}
+.btn.sm{padding:0 12px;font-size:15px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn img.ic{width:24px;height:24px}
+.btn small{font-weight:600;opacity:.85;font-size:13px}
+.nb{min-width:44px;min-height:44px;border-radius:10px;border:2px solid #6d4377;background:#3e1d49;color:#fff;font-size:20px;cursor:pointer}
+.nb.t{font-size:15px;font-weight:800;padding:0 12px}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:clamp(16px,2.2vw,24px);display:grid;gap:14px;align-content:start}
+.card h3{font-size:26px}
+.hint{color:var(--soft);font-size:15px}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--chip);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.res{display:flex;flex-wrap:wrap;gap:14px;font-family:"Pixelify Sans",monospace;font-size:20px}
+.res span{display:flex;align-items:center;gap:4px}
+.tip{background:var(--chip);border-radius:12px;padding:10px 12px;font-size:15px}
+.hearts img{width:36px;height:36px;image-rendering:pixelated}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.acts .btn{justify-content:flex-start;width:100%}
+.acts .btn small{margin-left:auto}
+.meter{height:16px;border-radius:6px;background:var(--chip);border:2px solid var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--acc)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal .w{font-size:13px;color:var(--soft);font-weight:800}
+.cal button{position:relative;min-height:44px;border-radius:10px;border:2px solid transparent;background:transparent;color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;padding:0}
+.cal button.o{opacity:.35}
+.cal button.per{background:var(--per);color:#fff}
+.cal button.pred{border:2px dashed var(--per)}
+.cal button.ovu::after{content:"";position:absolute;left:50%;bottom:4px;width:6px;height:6px;margin-left:-3px;border-radius:1px;background:var(--ovu)}
+.cal button.tod{text-decoration:underline;text-underline-offset:3px;font-weight:800}
+.cal button.sel{outline:3px solid var(--acc2);outline-offset:-1px}
+.cal button.pe{border:2px dashed #6d4377}
+.cal button.pe.on{background:var(--per);border:2px solid var(--per);color:#fff}
+.cal button.pe.on::before{content:"";position:absolute;top:3px;right:3px;width:7px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg)}
+.cal button.pe:disabled{opacity:.25;cursor:default;border-style:solid;border-color:transparent}
+.edith{background:#341a3d;border:2px solid var(--per);border-radius:14px;padding:12px;display:grid;gap:8px}
+.calh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.calh .nb{background:var(--chip);color:var(--ink);border-color:var(--line)}
+.key{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--soft)}
+.key s{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;text-decoration:none}
+.fr{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:2px solid var(--line)}
+.fr:first-of-type{border-top:0}
+.fr img,.ward img,.visit img{image-rendering:pixelated;object-fit:contain}
+.fr img{width:64px;height:64px;background:var(--chip);border-radius:12px}
+.fr b{display:block}
+.fr span{font-size:14px;color:var(--soft)}
+@media(max-width:460px){.fr{grid-template-columns:56px minmax(0,1fr)}.fr .btn{grid-column:1/-1}.fr img{width:56px;height:56px}}
+.visit{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;background:var(--chip);border-radius:12px;padding:10px}
+.visit img{width:56px;height:56px}
+.ward{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ward>*{display:grid;justify-items:center;align-content:start;gap:4px;padding:8px 4px;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);font-weight:600;font-size:14px;min-height:44px;text-align:center}
+.ward button{cursor:pointer}
+.ward button[aria-pressed=true]{border-color:var(--acc);background:var(--card);box-shadow:inset 0 0 0 2px var(--acc)}
+.ward button:disabled{cursor:default;opacity:.55}
+.ward img{width:64px;height:64px}
+.ward .btn{justify-content:center;width:100%;padding:0 6px}
+.bld{display:grid;gap:8px}
+.bld>div{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center}
+.bld img{width:40px;height:40px;image-rendering:pixelated}
+.bld span{font-size:14px;color:var(--soft);display:block}
+.plot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:8px;border-top:1px solid var(--line)}
+.plot>b{min-width:4.5em}
+.done{font-family:"Pixelify Sans",monospace;color:var(--acc);font-size:16px}
+.span2{grid-column:1/-1}
+.hatch{position:absolute;inset:0;background:rgba(27,10,33,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center}
+.hatch[hidden]{display:none}
+.hatch .px{font-size:clamp(24px,4vw,34px);color:#ff9bbd}
+.eggb{background:none;border:0;padding:0;cursor:pointer;border-radius:12px}
+#eggc{width:clamp(110px,22vw,160px);height:auto;aspect-ratio:16/18;image-rendering:pixelated;display:block}
+.wob{animation:wob .35s}
+#eggc.r1{filter:drop-shadow(0 0 6px rgba(255,210,63,.75))}
+#eggc.r2{animation:eglow 1.6s ease-in-out infinite}
+@keyframes eglow{50%{filter:drop-shadow(0 0 14px rgba(227,184,255,1)) drop-shadow(0 0 4px #fff)}}
+.wob.r2{animation:wob .35s,eglow 1.6s ease-in-out infinite}
+.rarity{font-family:"Pixelify Sans",monospace;font-size:16px;border-radius:8px;padding:2px 10px;display:inline-block}
+.rarity.r1{background:#ffd23f;color:#2e1630}
+.rarity.r2{background:linear-gradient(90deg,#ff9bbd,#ffd23f,#8fdcc0,#8cc8f2,#e3b8ff);color:#2e1630}
+.rarity.r0{background:var(--chip);color:var(--soft)}
+.big img.r1{box-shadow:0 0 18px rgba(255,210,63,.55)}
+.big img.r2{animation:eglow 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){#eggc.r2,.big img.r2,.wob.r2{animation:none;filter:drop-shadow(0 0 10px rgba(227,184,255,.9))}}
+@keyframes wob{25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}
+#nameF{display:grid;gap:8px;justify-items:center}
+#nameF[hidden]{display:none}
+#hName{min-height:44px;font-size:16px;border-radius:10px;border:3px solid #120816;padding:0 12px;width:12em;max-width:100%}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#2b1433;color:#fff;border:3px solid #120816;border-radius:12px;padding:10px 16px;font-weight:700;max-width:calc(100% - 32px);opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+footer{color:var(--soft);font-size:14px}
+.badge{display:inline-block;background:var(--acc);color:#fff;border-radius:999px;font:800 12px/18px Nunito,sans-serif;min-width:18px;padding:0 5px;margin-left:4px;vertical-align:1px}
+textarea{font:inherit;width:100%;min-height:76px;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);padding:10px;resize:vertical}
+.hist{display:grid;gap:8px}
+.hist>div{display:grid;grid-template-columns:62px minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:14px}
+.hist b{text-align:right}
+.hb{display:flex;height:14px;border-radius:4px;background:var(--chip);overflow:hidden}
+.hb i{display:block;height:100%}
+.pat{display:grid;gap:6px}
+.pat>div{background:var(--chip);border-radius:12px;padding:10px 12px;font-size:15px}
+.pat b{color:#fff}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat>div{background:var(--chip);border-radius:12px;padding:10px 6px;text-align:center;font-size:13px;color:var(--soft)}
+.stat b{display:block;font-family:"Pixelify Sans",monospace;font-size:24px;color:#fff}
+.sum{white-space:pre-wrap;background:var(--chip);border-radius:12px;padding:12px;font:14px/1.5 ui-monospace,monospace;margin:0;color:var(--ink)}
+.ask{display:grid;gap:8px;padding:4px 2px}
+.ask p{font-size:15px}
+.breath{width:16px;height:16px;border-radius:50%;background:#ff9bbd;display:inline-block;margin-right:10px;vertical-align:middle;animation:br 8s ease-in-out infinite}
+@keyframes br{50%{transform:scale(1.9)}}
+@media (prefers-reduced-motion:reduce){.breath{animation:none}}
+.sky{position:relative;aspect-ratio:2/1;background:#140c33;border:3px solid #120816;border-radius:12px;overflow:hidden}
+.sky svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sky .st{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
+.sky .st i{display:block;width:8px;height:8px;background:#b9b0f0}
+.sky .st.on i{background:#ffd23f}
+.sky .st.nx i{background:#fff;box-shadow:0 0 10px #fff;animation:tw 1s steps(2) infinite}
+@keyframes tw{50%{transform:scale(1.6)}}
+@media (prefers-reduced-motion:reduce){.sky .st.nx i{animation:none}}
+.sky .dim{position:absolute;width:3px;height:3px;background:#5e548f}
+.knit{display:grid;gap:3px;max-width:220px}
+.knit i{display:block;height:14px;border-radius:3px;border:2px solid #120816}
+.knit i.todo{background:repeating-linear-gradient(90deg,var(--chip) 0 6px,#2b1433 6px 12px);border-style:dashed;border-color:var(--line)}
+.fortl{display:grid;gap:4px}
+.fortl span{display:flex;align-items:center;gap:8px}
+.stb svg{width:64px;height:40px;background:#140c33;border-radius:8px}
+.grow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:4px;align-items:stretch;text-align:center}
+.grow>div{display:grid;justify-items:center;align-content:start;gap:4px;padding:8px 4px;border-radius:12px;background:var(--chip);border:2px solid var(--line);font-size:14px}
+.grow>div.on{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.grow>div.fut{opacity:.7}
+.grow img{width:64px;height:72px;image-rendering:pixelated}
+.grow .hint{font-size:13px;line-height:1.35}
+.grow>i{align-self:center;color:var(--soft);font-style:normal;font-size:18px}
+#onb{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:28px 16px calc(28px + env(safe-area-inset-bottom,0px))}
+#onb[hidden]{display:none}
+.onb{max-width:520px;margin:0 auto;display:grid;gap:16px}
+.onb h2{font-size:clamp(30px,7vw,40px);color:#fff}
+.onb .brand2{font-family:"Pixelify Sans",monospace;font-size:clamp(40px,11vw,56px);color:#ff9bbd;line-height:1}
+.opt{display:grid;gap:2px;text-align:left;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;width:100%;min-height:44px}
+.opt b{font-size:17px}
+.opt span{color:var(--soft);font-size:14px;line-height:1.4}
+.opt[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper b{font-family:"Pixelify Sans",monospace;font-size:30px;min-width:2.2ch;text-align:center;color:#fff}
+.odots{display:flex;gap:6px}.odots i{width:26px;height:6px;border-radius:3px;background:var(--line)}.odots i.on{background:var(--acc)}
+.eggs{display:flex;gap:10px;justify-content:center}.eggs img{width:72px;height:80px;image-rendering:pixelated;background:var(--card);border-radius:14px;padding:6px}
+input[type=date]{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);padding:0 12px;font:inherit;color-scheme:dark;max-width:100%}
+.modetag{display:inline-block;background:rgba(255,255,255,.1);border-radius:8px;padding:2px 8px;font-size:13px;color:#f3d7e6}
+.ohero{position:relative;border-radius:20px;overflow:hidden;border:2px solid var(--line);aspect-ratio:64/36}
+.ohero canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.ohero .babies{position:absolute;left:0;right:0;bottom:6%;display:flex;justify-content:center;gap:4%}
+.ohero .babies img{width:21%;image-rendering:pixelated;animation:bob 2.4s ease-in-out infinite}
+.ohero .babies img:nth-child(2){animation-delay:-.8s;width:24%}.ohero .babies img:nth-child(3){animation-delay:-1.6s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5%)}}
+@media (prefers-reduced-motion:reduce){.ohero .babies img{animation:none}}
+.feats{display:grid;gap:10px}
+.feat{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px}
+.feat .fi{width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
+.feat .fi img{width:28px;height:28px;image-rendering:pixelated}
+.feat b{display:block;font-size:17px;color:#fff}.feat span{color:var(--soft);font-size:15px;line-height:1.4}
+.onb .tagline{font-size:18px;line-height:1.5;color:var(--ink)}
+.onb .btn.big{width:100%;justify-content:center;min-height:54px;font-size:18px}
+.onb .linkb{background:none;border:0;color:var(--soft);text-decoration:underline;font:inherit;cursor:pointer;min-height:44px}
+#coachS{position:absolute;z-index:15;border-radius:16px;box-shadow:0 0 0 4px var(--acc),0 0 0 9999px rgba(12,5,16,.62);pointer-events:none;transition:all .25s}
+#coachB{position:absolute;z-index:16;left:12px;right:12px;max-width:420px;margin:0 auto;background:#fff4f8;color:#2a172f;border-radius:16px;padding:14px 14px 12px;box-shadow:0 8px 24px rgba(0,0,0,.4);display:grid;gap:10px}
+#coachB p{margin:0;font-size:16px;line-height:1.45}
+#coachB .cr{display:flex;align-items:center;gap:10px}
+#coachB .cn{font-size:13px;color:#7d5c86;margin-right:auto}
+#coachB .btn{min-height:44px}
+#coachB .skip{background:none;border:0;color:#7d5c86;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;min-height:44px}
+#coachS[hidden],#coachB[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){#coachS{transition:none}}
+.recap{border:2px solid var(--acc);border-radius:14px;padding:12px;display:grid;gap:4px;background:#341a3d}
+.gbox{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--chip);border-radius:12px;padding:8px 10px}
+.gbox img{width:44px;height:44px;image-rendering:pixelated}
+.book img{filter:none}
+.book .lock img{filter:brightness(0) opacity(.35)}
+@media(prefers-reduced-motion:reduce){.wob{animation:none}.toast{transition:none}}
+@media (display-mode:standalone){body{padding-top:env(safe-area-inset-top,0px)}#onb{padding-top:calc(28px + env(safe-area-inset-top,0px))}}
+</style>
+</head>
+<body>
+<div class="view-t" id="v-home">
+<section class="hero band">
+ <div class="wrap">
+  <div class="bar">
+   <div class="brand"><h1>Moonling</h1><span>cycle tracker prototype</span></div>
+   <div class="nav" aria-label="Day shown">
+    <button class="nb" data-act="prev" aria-label="Previous day">‹</button>
+    <b id="vday"></b>
+    <button class="nb" data-act="next" aria-label="Next day">›</button>
+    <button class="nb t" data-act="today">Today</button>
+   </div>
+  </div>
+  <div class="top">
+   <div class="stage">
+    <div class="view">
+     <canvas id="scene" width="64" height="48" aria-label="Your moonling. Tap to pet it."></canvas>
+     <div class="tag" id="tag"></div>
+     <button class="arr l" data-act="go" data-v="-1" id="arrL" aria-label="Previous place">‹</button>
+     <button class="arr r" data-act="go" data-v="1" id="arrR" aria-label="Next place">›</button>
+     <div class="dots" id="dots"></div>
+    </div>
+    <div class="pnav" id="pnav" aria-label="Places"></div>
+    <div class="bubble" id="bubble"></div>
+    <div class="quick" id="quick"></div>
+    <div class="pl" id="placec"></div>
+    <div class="hatch" id="hatch" hidden>
+     <p class="px" id="hTitle">An egg appeared!</p>
+     <button class="eggb" id="egg" aria-label="Tap the egg"><canvas id="eggc" width="16" height="18"></canvas></button>
+     <p id="hText">Tap it to help it hatch. Every egg holds a different moonling, and a few hide a rare skin.</p>
+     <button class="btn sm alt" id="reroll" type="button">Prototype: try another egg</button>
+     <form id="nameF" hidden>
+      <label for="hName">Name your moonling</label>
+      <div class="row"><input id="hName" maxlength="14" placeholder="Pip" autocomplete="off"><button class="btn">Welcome home</button></div>
+     </form>
+    </div>
+   </div>
+   <div class="trk" id="trk"></div>
+  </div>
+ </div>
+</section>
+<section class="band">
+ <div class="wrap grid">
+  <div class="card" id="logc"></div>
+  <div class="card" id="carec"></div>
+  <div class="card" id="calc"></div>
+  <div class="card span2" id="homec"></div>
+  <footer class="span2">Tap your moonling to pet it. Use the arrows on the picture to move between rooms and buildings, and ‹ › at the top to walk through your cycle. Everything stays in this browser only.</footer>
+ </div>
+</section>
+</div>
+<div class="view-t" id="v-cycle" hidden><section class="band"><div class="wrap" id="cyclec" style="display:grid;gap:20px"></div></section></div>
+<div class="view-t" id="v-wardrobe" hidden><section class="band"><div class="wrap" id="wardc" style="display:grid;gap:20px"></div></section></div>
+<div class="view-t" id="v-friends" hidden><section class="band"><div class="wrap" id="friendc" style="display:grid;gap:20px"></div></section></div>
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+<div id="onb" hidden></div>
+<div id="coachS" hidden></div><div id="coachB" hidden role="dialog" aria-live="polite"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ds=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const diff=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
+const fmt=(s,o={weekday:'short',day:'numeric',month:'short'})=>pd(s).toLocaleDateString('en-GB',o);
+const TODAY=ds(new Date());
+const KEY='moonling-proto-1';
+const rnd=n=>Math.floor(Math.random()*n);
+function rg(){const r=Math.random(),g={pal:rnd(10),ears:rnd(8),pat:rnd(7),shape:rnd(4)};
+ if(r<.03){g.fx=['glow','rainbow','ghost','galaxy'][rnd(4)];if(g.fx==='galaxy')g.pal=10;else if(Math.random()<.5)g.pal=10+rnd(5)}
+ else if(r<.15)g.pal=10+rnd(5);return g}
+const OUT='#3a1f3d';
+const REDUCE=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- creature parts ---------- */
+const PALS=[['#f497b6','#ffd6e2','#c96088','#fff3e6'],['#b9a2f0','#e9e0ff','#8268c9','#ffd6e2'],['#ffb38a','#ffe3cc','#d4784f','#fff3e6'],['#8fdcc0','#dcf7ec','#4fa585','#fff3e6'],['#8cc8f2','#dbeffd','#4f8fc4','#ffffff'],['#f0dc9a','#fff6dc','#c9a86a','#e9a0b8'],
+ ['#7a5a9e','#b9a2f0','#58407a','#ffd6e2'],['#e6e1ee','#ffffff','#b3a8c4','#ffb3cb'],['#c49a7a','#ecd3bf','#94694f','#fff3e6'],['#d8649a','#f6b8d3','#a5406f','#ffe07a'],['#2f3a7a','#6f7fd6','#1f2656','#ffd23f'],
+ ['#f2c14e','#fff0b3','#c9922a','#ffffff'],['#d63a5a','#ff9bb0','#9a1f3a','#ffe07a'],['#5ad1c8','#c9f7ef','#2f8f9a','#e3b8ff'],['#cfe8ff','#ffffff','#8fb3d9','#9be0ff']];
+const PALN=['rose','lavender','peach','mint','sky','honey','dusk','cloud','cocoa','berry','starlight','golden','ruby','aurora','frost'];
+const FXN={glow:'glowing',rainbow:'rainbow',ghost:'ghostly',galaxy:'galaxy'};
+const RARN=['Common','Rare','Ultra rare'];
+const rar=g=>g.fx?2:g.pal>=10?1:0;
+const SHINY=10;
+const EARN=['cat ears','bunny ears','bear ears','antennae','fox ears','little horns','a leaf sprout','a fluffy tuft'];
+const PATN=['a plain coat','spots','a forehead blaze','little socks','a belly heart','tiger stripes','freckles'];
+const SHAPEN=['round','tall','chubby','pear-shaped'];
+const B='................';
+const BODIES=[
+ {f:2,rows:[B,B,B,B,B,B,'.....oooooo.....','...oobbbbbboo...','..obbbbbbbbbbo..','.obbbbbbbbbbbbo.','.obbbbbbbbbbbbo.','.obbbbbbbbbbbbo.','obcbbbbbbbbbbcbo','obbbbllllllbbbbo','obbbllllllllbbbo','.obbllllllllbbo.','..odbbbbbbbbdo..','...oooo..oooo...']},
+ {f:0,rows:[B,B,B,B,'.....oooooo.....','...oobbbbbboo...','..obbbbbbbbbbo..','..obbbbbbbbbbo..','..obbbbbbbbbbo..','..obbbbbbbbbbo..','..ocbbbbbbbbco..','..obbbllllbbbo..','..obbllllllbbo..','..obbllllllbbo..','..obbllllllbbo..','..obbbllllbbbo..','..odbbbbbbbbdo..','...oooo..oooo...']},
+ {f:3,rows:[B,B,B,B,B,B,B,'....oooooooo....','..oobbbbbbbboo..','.obbbbbbbbbbbbo.','obbbbbbbbbbbbbbo','obbbbbbbbbbbbbbo','obbbbbbbbbbbbbbo','obcbbbbbbbbbbcbo','obbbllllllllbbbo','obbllllllllllbbo','.oddbbbbbbbbddo.','..oooooooooooo..']},
+ {f:2,rows:[B,B,B,B,B,B,'.....oooooo.....','....obbbbbbo....','...obbbbbbbbo...','..obbbbbbbbbbo..','..obbbbbbbbbbo..','..obbbbbbbbbbo..','.ocbbbbbbbbbbco.','obbbbllllllbbbbo','obbbllllllllbbbo','obbbllllllllbbbo','.odbbbbbbbbbbdo.','..oooo....oooo..']}];
+const EARS=[
+ [B,'...o........o...','...oo......oo...','...obo....obo...','...obboooobbo...'],
+ ['....oo....oo....','...obbo..obbo...','...obco..ocbo...','...obco..ocbo...','...obboooobbo...'],
+ [B,B,'..ooo......ooo..','.obbbo....obbbo.','.obbboooooobbbo.'],
+ [B,'...cc......cc...','....o......o....','....o......o....','.....oooooo.....'],
+ ['..o..........o..','..oo........oo..','..obo......obo..','..obco....ocbo..','..obbboooobbbo..'],
+ [B,'....o......o....','...oho....oho...','...oho....oho...','....oooooooo....'],
+ [B,'.....gg.gg......','......gGGg......','.......GG.......','.....oooooo.....'],
+ [B,B,'......o.o.......','.....obobo......','....obbbbbo.....']];
+const PATS=[[],[[6,6],[7,7],[10,6],[11,7],[12,9],[3,11],[2,12]],[[7,5],[8,5],[6,6],[7,6],[8,6],[9,6],[7,7],[8,7]],[[3,14],[4,14],[11,14],[12,14],[2,13],[13,13],[3,13],[12,13]],
+ [[6,11],[9,11],[5,12],[6,12],[7,12],[8,12],[9,12],[10,12],[6,13],[7,13],[8,13],[9,13],[7,14],[8,14]],
+ [[6,5],[9,5],[6,6],[9,6],[2,8],[2,9],[13,8],[13,9],[3,12],[12,12]],[[3,10],[4,11],[12,10],[11,11],[5,10],[10,10]]];
+const PATC=[0,0,0,0,'#ff8fa8','d','d'],PATBOT=[0,0,0,1,0,0,0];
+const EYE='#2a1631';
+const EYES={normal:[[4,8],[4,9],[11,8],[11,9]],happy:[[3,9],[4,8],[5,9],[10,9],[11,8],[12,9]],sleepy:[[3,9],[4,9],[11,9],[12,9]],low:[[4,8],[4,9],[11,8],[11,9],[3,7],[12,7]]};
+const MOUTH={normal:[[7,10],[8,10]],happy:[[6,9],[7,10],[8,10],[9,9]],sleepy:[[7,10],[8,10]],low:[[6,10],[7,9],[8,9],[9,10]]};
+const OUTFITS={
+ bow:{name:'Ribbon bow',px:[[12,4,'#e8467c'],[14,4,'#e8467c'],[12,5,'#e8467c'],[13,5,'#a8204f'],[14,5,'#e8467c'],[12,6,'#e8467c'],[14,6,'#e8467c']]},
+ crown:{name:'Flower crown',px:[[4,4,'#5fae6a'],[5,4,'#ffe07a'],[6,4,'#5fae6a'],[7,4,'#ff9bb8'],[8,4,'#5fae6a'],[9,4,'#ffe07a'],[10,4,'#5fae6a'],[11,4,'#ff9bb8'],[5,3,'#ffe07a'],[7,3,'#ff9bb8'],[9,3,'#ffe07a'],[11,3,'#ff9bb8']]},
+ scarf:{name:'Cozy scarf',px:[...Array.from({length:14},(_,i)=>[i+1,11,(i+1)%3?'#e8467c':'#fff3e6']),[12,12,'#e8467c'],[13,12,'#e8467c'],[12,13,'#a8204f'],[13,13,'#a8204f']]},
+ star:{name:'Star clip',px:[[3,5,'#ffd23f'],[2,6,'#ffd23f'],[3,6,'#fff6c2'],[4,6,'#ffd23f'],[3,7,'#ffd23f']]},
+ beret:{name:'Beret',px:[[8,2,'#a8204f'],...[5,6,7,8,9,10].map(x=>[x,3,'#c23a5f']),...[4,5,6,7,8,9,10,11].map(x=>[x,4,'#e8467c'])]},
+ beanie:{name:'Knitted beanie',px:[[7,1,'#fff3e6'],[8,1,'#fff3e6'],[7,2,'#fff3e6'],[8,2,'#fff3e6'],...[4,5,6,7,8,9,10,11].map(x=>[x,3,'#7d5cc4']),...[3,4,5,6,7,8,9,10,11,12].map(x=>[x,4,x%2?'#9b7ce0':'#7d5cc4']),...[3,4,5,6,7,8,9,10,11,12].map(x=>[x,5,'#c9b6f7'])]},
+ socks:{name:'Cozy socks',abs:1,px:[...[3,4,5,6,9,10,11,12].map(x=>[x,15,'#fff3e6']),...[3,4,5,6,9,10,11,12].map(x=>[x,16,'#e8467c'])]},
+ sweater:{name:'Comfy sweater',px:[]},
+ shades:{name:'Sunglasses',px:[...[3,4,5,6,7,8,9,10,11,12].map(x=>[x,8,EYE]),[3,9,EYE],[4,9,EYE],[5,9,EYE],[10,9,EYE],[11,9,EYE],[12,9,EYE],[4,8,'#8f7aa8'],[11,8,'#8f7aa8']]}};
+const OUTIDS=Object.keys(OUTFITS);
+
+const palOf=(g,o)=>o.hue!=null?[`hsl(${o.hue},75%,68%)`,`hsl(${o.hue},85%,88%)`,`hsl(${o.hue},55%,48%)`,'#ffffff']:PALS[g.pal];
+const BABY=[B,B,B,B,B,B,B,B,'.....oooooo.....','....obbbbbbo....','...obbbbbbbbo...','...obbbbbbbbo...','..ocbbbbbbbbco..','..obbbllllbbbo..','..obbllllllbbo..','...obllllllbo...','...odbbbbbbdo...','....ooo..ooo....'];
+const BEARS=[[B,B,B,'.....o....o.....','....obo..obo....'],[B,'.....o....o.....','....obo..obo....','....obo..obo....','....obo..obo....'],
+ [B,B,B,'....oo....oo....','...obbo..obbo...'],[B,'....c......c....','.....o....o.....','.....o....o.....','......o..o......'],
+ [B,B,'...o........o...','...obo....obo...','...obbo..obbo...'],[B,B,B,'.....h....h.....','.....hh..hh.....'],
+ [B,B,'.......gg.......','......Gg........','.......G........'],[B,B,B,'......lbl.......','.....blbbl......']];
+const BEYES={normal:[[5,11],[5,12],[10,11],[10,12]],happy:[[4,12],[5,11],[6,12],[9,12],[10,11],[11,12]],sleepy:[[4,12],[5,12],[10,12],[11,12]],low:[[5,11],[5,12],[10,11],[10,12],[4,10],[11,10]]};
+const BMOUTH={normal:[[7,13],[8,13]],happy:[[6,13],[7,14],[8,14],[9,13]],sleepy:[[7,13],[8,13]],low:[[6,14],[7,13],[8,13],[9,14]]};
+function baby(g,o){const P=palOf(g,o),rows=BABY.map(r=>r.split(''));
+ BEARS[g.ears].forEach((r,y)=>[...r].forEach((c,x)=>{if(c!=='.')rows[y+3][x]=c}));
+ const col={o:OUT,b:P[0],l:P[1],d:P[2],c:'#ff8fa8',h:'#fff3e6',g:'#7cc98a',G:'#3f8a4f'},px=[];
+ rows.forEach((r,y)=>r.forEach((c,x)=>{if(c==='.')return;let k=c;if(k==='b'&&y>9&&r[x+1]==='o')k='d';px.push([x,y,col[k]])}));
+ [[4,10],[5,9],[6,9]].forEach(([x,y])=>px.push([x,y,P[1]]));
+ const m=o.mood||'normal';BEYES[m].forEach(([x,y])=>px.push([x,y,EYE]));BMOUTH[m].forEach(([x,y])=>px.push([x,y,EYE]));
+ [2,4,6,9,11,13].forEach(x=>px.push([x,15,'#fff6ee']));
+ for(let x=2;x<14;x++)px.push([x,16,x===2||x===13?OUT:x%3?'#fff6ee':'#e8dff0']);
+ for(let x=3;x<13;x++)px.push([x,17,x===3||x===12?OUT:'#fff6ee']);
+ if(o.blanket){for(let y=14;y<18;y++)for(let x=y===14?1:0;x<(y===14?15:16);x++)px.push([x,y,y===14?'#c9b6f7':(((x>>1)+(y>>1))%2?'#7d5cc4':'#9b7ce0')])}
+ if(o.outfit==='sweater')for(let k=0;k<px.length;k++){const[x,y,c]=px[k];if(y>=13&&y<=14&&c!==OUT&&c!==EYE)px[k]=[x,y,y%2?'#5fae6a':'#7cc98a']}
+ if(o.outfit&&OUTFITS[o.outfit])OUTFITS[o.outfit].px.forEach(([x,y,c])=>{const yy=y+(OUTFITS[o.outfit].abs?0:4);if(x>=2&&x<=13)px.push([x,yy,c])});
+ return px}
+function creature(g,o={}){
+ if(o.stage===0)return baby(g,o);
+ const BD=BODIES[g.shape||0],f=BD.f,P=palOf(g,o),rows=BD.rows.map(r=>r.split(''));
+ EARS[g.ears].forEach((r,y)=>[...r].forEach((c,x)=>{if(c!=='.')rows[y+f][x]=c}));
+ const col={o:OUT,b:P[0],l:P[1],d:P[2],c:'#ff8fa8',h:'#fff3e6',g:'#7cc98a',G:'#3f8a4f'};let px=[];
+ rows.forEach((r,y)=>r.forEach((c,x)=>{if(c==='.')return;let k=c;if(k==='b'&&y>5+f&&r[x+1]==='o')k='d';px.push([x,y,col[k]])}));
+ const isB=(x,y)=>rows[y]&&'bld'.includes(rows[y][x]);
+ const pc=PATC[g.pat]==='d'?P[2]:PATC[g.pat]||P[3],sh=PATBOT[g.pat]?2:f;
+ if(o.stage!==1)PATS[g.pat].forEach(([x,y])=>{if(isB(x,y+sh))px.push([x,y+sh,pc])});
+ [[3,7],[4,6],[5,6]].forEach(([x,y])=>{if(isB(x,y+f))px.push([x,y+f,P[1]])});
+ const m=o.mood||'normal';
+ EYES[m].forEach(([x,y])=>px.push([x,y+f,EYE]));
+ if(m==='normal'||m==='low')px.push([4,8+f,'#ffffff'],[11,8+f,'#ffffff']);
+ MOUTH[m].forEach(([x,y])=>px.push([x,y+f,EYE]));
+ if(o.outfit==='sweater')for(let k=0;k<px.length;k++){const[x,y,c]=px[k];if(y>=11+f&&y<=16&&c!==OUT&&c!==EYE)px[k]=[x,y,y%2?'#5fae6a':'#7cc98a']}
+ if(o.outfit&&OUTFITS[o.outfit])OUTFITS[o.outfit].px.forEach(([x,y,c])=>px.push([x,y+(OUTFITS[o.outfit].abs?0:f),c]));
+ if(o.stage===1){/* young: squash two repeated body rows so it is shorter and rounder than when grown */
+  const del=[],same=y=>rows[y].join('')===rows[y+1].join('');
+  for(let y=15;y>f+4&&del.length<2;y--)if(same(y)&&!del.includes(y+1))del.push(y);
+  for(let y=15;y>f+4&&del.length<2;y--)if(same(y)&&!del.includes(y))del.push(y);
+  if(del.length){const ny=y=>{let yy=y;while(del.includes(yy))yy++;return yy+del.filter(d=>d>yy).length};px=px.map(([x,y,c])=>[x,ny(y),c])}}
+ if(o.blanket){for(let y=14;y<18;y++)for(let x=y===14?1:0;x<(y===14?15:16);x++)px.push([x,y,y===14?'#c9b6f7':(((x>>1)+(y>>1))%2?'#7d5cc4':'#9b7ce0')])}
+ return px;
+}
+const plot=(c,px,ox,oy)=>px.forEach(([x,y,k])=>{c.fillStyle=k;c.fillRect(ox+x,oy+y,1,1)});
+const CACHE={};
+function toURL(key,w,h,fn){if(CACHE[key])return CACHE[key];const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'));return CACHE[key]=c.toDataURL()}
+const crURL=(g,o={})=>toURL('c'+JSON.stringify([g,o]),16,18,c=>plot(c,creature(g,o),0,0));
+
+/* ---------- icons ---------- */
+const IC={
+ tea:['.s..s...','..s..s..','oooooo..','owwwwooo','owwwwo.o','owwwwooo','owwwwo..','.oooo...'],
+ hwb:['...oo...','...oo...','..oooo..','.orrrro.','.orppro.','.orrrro.','.orrrro.','..oooo..'],
+ berries:['...g....','..gg....','.oooo...','orrrro..','orprro..','orrrro..','.oooo...','........'],
+ wool:['..oooo..','.owlwwo.','owlwwlwo','owwlwwlo','owlwwlwo','.owwlwo.','..oooo..','........'],
+ honey:['.oooooo.','..oyyo..','.oyyyyo.','oyhyyyyo','oyhyyyyo','oyyyyyyo','.oyyyyo.','..oooo..'],
+ petals:['........','...oo...','..oppo..','.opplpo.','.opppo..','..opo...','...o....','........'],
+ gift:['..r..r..','...rr...','oooooooo','owwrrwwo','oooooooo','.owrrwo.','.owrrwo.','.oooooo.'],
+ heart:['........','.oo.oo..','orrorro.','orrrrro.','.orrro..','..oro...','...o....','........'],
+ tea_house:['...oo...','..orro..','.orrrro.','orrrrrro','.owwwwo.','.owccwo.','.owccwo.','.oooooo.'],
+ spring:['.s..s...','..s..s..','........','.oooooo.','otttttto','otwtttto','.oooooo.','........'],
+ garden:['..ooo...','.ogggo..','ogrgggo.','ogggrgo.','.ogggo..','...c....','...c....','.oooooo.'],
+ plant:['..g.g...','.gGgGg..','gGgggGg.','.ggGgg..','..oooo..','.oCCCCo.','..oCCo..','..oooo..'],
+ lamp:['.oooooo.','oYYYYYYo','.oooooo.','...oo...','...oo...','...oo...','...oo...','.oooooo.'],
+ herbs:['g.g.g...','gGgGg...','.ggg....','oooooo..','oCCCCo..','oCCCCo..','.oooo...','........'],
+ fruit:['..r.y...','.rryyp..','orrypppo','oooooooo','.owwwwo.','..oooo..','........','........'],
+ poster:['oooooooo','onnnnnno','onnynnno','onyyynno','onnynnno','onnnnnyo','onnnnnno','oooooooo'],
+ cushion:['........','.oooooo.','oyyyyyyo','oyhyyyyo','oyyyyyyo','oyyyyyho','.oooooo.','........'],
+ teddy:['.oo..oo.','occoocco','occcccco','ococcoco','occCCcco','.occcco.','occcccco','.oo..oo.'],
+ books:['........','.oooooo.','.orrrro.','oooooooo','otttttto','oooooooo','oyyyyyyo','oooooooo'],
+ candle:['...y....','..yhy...','...y....','..owo...','..owo...','..owo...','.ooooo..','occccco.'],
+ painting:['oooooooo','oYYYYYYo','oYttttYo','oYttgtYo','oYtgggYo','oYggggYo','oYYYYYYo','oooooooo'],
+ cal:['oooooooo','orrrrrro','oooooooo','owwwwwwo','owrwwwwo','owwwwrwo','owwwwwwo','oooooooo'],
+ shell:['...oo...','..owwo..','.owswso.','owswswso','owswswso','owwwwwwo','.oooooo.','........'],
+ stone:['........','........','..oooo..','.osssso.','osswssso','osssssso','.oooooo.','........'],
+ feather:['.....oo.','....oto.','...otto.','..otto..','.otto...','.oto....','oo......','o.......'],
+ acorn:['...c....','.oooooo.','occCccco','.oooooo.','.oyyyyo.','.oyhyyo.','..oyyo..','...oo...'],
+ mushroom:['..oooo..','.orwrro.','orrrrwro','oooooooo','..owwo..','..owwo..','..owwo..','..oooo..'],
+ leaf:['.....oo.','...ooCo.','..oCyCo.','.oCyCCo.','.oyCCo..','.oCoo...','oo......','o.......'],
+ postcard:['oooooooo','owwwwrro','owwwwrro','owsssswo','owwwwwwo','owsssswo','owwwwwwo','oooooooo'],
+ starfish:['...oo...','..oyyo..','oooyyooo','oyyyyyyo','.oyyyyo.','.oyooyo.','oyo..oyo','oo....oo'],
+ apple:['....g...','...cg...','.oocoo..','orrrrro.','orhrrro.','orrrrro.','.orrro..','..ooo...'],
+ house:['...oo...','..oCCo..','.oCCCCo.','oCCCCCCo','.owwwwo.','.owccwo.','.owccwo.','.oooooo.']};
+const ICOL={o:OUT,w:'#fff3e6',s:'#e8dff0',r:'#e8467c',p:'#ff9bb8',g:'#5fae6a',G:'#3f8a4f',l:'#f7a8c2',y:'#f2b33d',h:'#ffe08a',c:'#9a6a4a',t:'#8fc8f2',C:'#c96a4a',Y:'#ffd27a',n:'#2f3a7a'};
+const iconPx=(n,map={})=>{const px=[];IC[n].forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch!=='.')px.push([x,y,map[ch]||ICOL[ch]])}));return px};
+const icURL=(n,map={})=>toURL('i'+n+JSON.stringify(map),8,8,c=>plot(c,iconPx(n,map),0,0));
+const ic=(n,alt='',map)=>`<img class="ic" src="${icURL(n,map)}" alt="${esc(alt)}">`;
+
+/* ---------- game data ---------- */
+const PH={period:{name:'Period',mode:'Cozy mode',col:'#e8467c'},foll:{name:'Follicular',mode:'Building mode',col:'#ff9bbd'},ovul:{name:'Ovulation window',mode:'Gathering mode',col:'#f2b33d'},lut:{name:'Luteal',mode:'Nesting mode',col:'#a77bd6'},late:{name:'Period expected',mode:'Nesting mode',col:'#a77bd6'},none:{name:'No cycle yet',mode:'Waiting',col:'#a77bd6'}};
+const SYM={cramps:'Cramps',tired:'Tired',low:'Low mood',cravings:'Cravings',headache:'Headache',bloating:'Bloating',backache:'Back pain',breasts:'Tender breasts',acne:'Acne',nausea:'Nausea',flush:'Hot flashes',sweats:'Night sweats',sleepless:'Trouble sleeping'};
+const SYMSHOW=['cramps','tired','cravings','headache','bloating','backache','breasts','acne','nausea'];
+const symList=()=>S.mode==='peri'?[...SYMSHOW,'flush','sweats','sleepless']:SYMSHOW;
+const MODES={regular:{n:'I get regular periods',d:'Predictions, cycle phases and your moonling\'s rhythm.',tag:'Regular cycle'},
+ irregular:{n:'My cycle is irregular',d:'PCOS, after stopping birth control, or it just varies. Gentler predictions and no "late" alerts.',tag:'Irregular cycle'},
+ bc:{n:'I\'m on hormonal birth control',d:'Track bleeds and your pill. No fertile window, since the pill usually stops ovulation.',tag:'Birth control'},
+ peri:{n:'I\'m in perimenopause',d:'Periods can be far apart or unpredictable. Track symptoms like hot flashes.',tag:'Perimenopause'},
+ preg:{n:'I\'m pregnant',d:'Cycle tracking pauses. Your moonling keeps you company and you can still log how you feel.',tag:'Pregnancy pause'}};
+const MOODS={happy:'Happy',calm:'Calm',sad:'Sad',irritable:'Irritable',anxious:'Anxious'};
+const TOOK={pain:'Painkiller',pill:'Birth control',vit:'Vitamins'};
+const TRACK={mood:'Mood',energy:'Energy',sleep:'Sleep',took:'Medicine',note:'Notes'};
+const SOUV=[{k:'shell',n:'Spiral shell',t:'found a spiral shell by the lake'},{k:'feather',n:'Blue feather',t:'found a blue feather in the meadow'},{k:'acorn',n:'Lucky acorn',t:'found a lucky acorn under the old oak'},{k:'stone',n:'Smooth stone',t:'found a smooth stone in the creek'},{k:'mushroom',n:'Tiny mushroom',t:'spotted a tiny mushroom in the woods'},{k:'leaf',n:'Golden leaf',t:'caught a golden leaf on the hill'},{k:'postcard',n:'Postcard',t:'sent you a postcard from the far hills'},{k:'starfish',n:'Starfish',t:'met a starfish at the seaside'}];
+const STAGE=['Hatchling','Young','Grown up'];
+const GROWT=['Tiny and round, still in its eggshell. Every moonling starts here.','Full size, with its own body shape. About 1 cycle after hatching, when your next period starts.','Its markings come in and it gathers extra honey. After 3 cycles, about 3 months.'];
+function growNext(){const sg=stage(),i=info(V),nm=esc(NAME());if(sg===2)return nm+' is fully grown.';
+ const cnt=sorted().filter(x=>x>S.creature.born&&x<=V).length,left=sg===0?1:3-cnt;
+ if(i.ph==='none')return nm+' grows each time a new period starts.';
+ if(i.rhythm&&sg===0)return nm+' becomes Young in about '+(28-((diff(V,S.creature.born)%28)+28)%28)+' days.';
+ const days=i.rhythm?(28-((diff(V,S.creature.born)%28)+28)%28)+(left-1)*28:Math.max(1,i.until)+(left-1)*i.L,when=fmt(add(V,days),{day:'numeric',month:'short'});
+ return sg===0?`${nm} becomes Young in about ${days} day${days===1?'':'s'}, when your next period starts (around ${when}).`:`${nm} is grown up in ${left} more cycle${left===1?'':'s'}, around ${when}.`}
+const CONST=[{n:'The Teacup',p:[[18,35],[24,72],[52,76],[60,38],[78,46],[62,58]]},{n:'The Sleepy Cat',p:[[10,72],[22,44],[32,22],[42,44],[60,40],[80,56],[90,76]]},
+ {n:'The Moon Rabbit',p:[[22,18],[28,48],[42,64],[62,60],[74,38],[86,70]]},{n:'The Hot Water Bottle',p:[[40,15],[40,35],[28,52],[32,84],[68,84],[72,52],[60,35],[60,15]]},
+ {n:'The Big Blanket',p:[[14,28],[50,20],[86,26],[90,72],[50,80],[10,74],[14,28]]},{n:'The Berry',p:[[50,14],[30,40],[36,76],[64,76],[70,40],[50,14]]},
+ {n:'The Little Bear',p:[[10,40],[26,30],[40,36],[56,30],[66,56],[86,60],[80,82]]},{n:'The Comet',p:[[10,82],[28,64],[48,48],[68,36],[90,18]]}];
+const DIM=[[6,12],[15,85],[33,8],[45,90],[58,12],[72,88],[84,10],[94,45],[3,50],[66,70],[25,58],[78,24]];
+const KNIT={beanie:{n:'Knitted beanie',rows:3,col:'#9b7ce0'},socks:{n:'Cozy socks',rows:2,col:'#e8467c'},sweater:{n:'Comfy sweater',rows:4,col:'#5fae6a'}};
+const FORT=['Blanket roof','Pillows','Fairy lights','Bunting','Floor cushions'];
+const YIELD={foll:{berries:2,wool:1},ovul:{berries:4,wool:2,honey:2},lut:{berries:2,wool:2,honey:1},late:{berries:1,wool:1,honey:1}};
+const CARE={tea:{n:'Make tea',cost:{honey:1},ic:'tea',q:'Have you had some water or something warm to drink today?',y:'Yes, I have',w:'Getting some now'},blanket:{n:'Tuck in',cost:{wool:1},ic:'wool',q:'Are you somewhere comfy? A blanket or a hot water bottle can help.',y:'I\'m cozy',w:'Grabbing one'},snack:{n:'Share a snack',cost:{berries:2},ic:'berries',q:'Have you eaten something today?',y:'Yes, I have',w:'I\'ll eat now'},fruit:{n:'Fresh fruit',cost:{fruit:1},ic:'apple',q:'Have you had some fruit or something fresh today?',y:'Yes, I have',w:'I\'ll have some'},cuddle:{n:'Cuddle',cost:{},ic:'heart',q:'Take three slow breaths with {n}. In through your nose, out through your mouth.',y:'Done',w:null}};
+const BUILD={garden:{n:'Berry garden',cost:{berries:8,wool:3},perk:'Plant seeds and grow food for your next period'},spring:{n:'Hot spring',cost:{wool:5,honey:4},perk:'Soak to feel better and bring friends'},tea_house:{n:'Tea house',cost:{berries:6,honey:3},perk:'Shop for outfits and decorations'}};
+const ROOMS=['bedroom','kitchen','living'];
+const UPG={kitchen:{cost:{wool:4,berries:4}},living:{cost:{wool:6,honey:3}}};
+const PLACE={bedroom:{n:'Bedroom',d:'Where {n} rests. The shelf shows its stock.'},kitchen:{n:'Kitchen',d:'The pantry jars fill up as {n} gathers.'},living:{n:'Living room',d:'A warm fire for cozy evenings.'},garden:{n:'Berry garden'},spring:{n:'Hot spring'},tea_house:{n:'Tea house'}};
+const CROPS={berry:{n:'Berry bush',ic:'berries',seed:{berries:1},days:3,yield:{berries:4},fc:'#e8467c'},cotton:{n:'Cotton',ic:'wool',seed:{wool:1},days:4,yield:{wool:3},fc:'#fff3e6'},flower:{n:'Honey flower',ic:'honey',seed:{honey:1},days:5,yield:{honey:3},fc:'#ffd23f'}};
+const TREES={apple:{n:'Apple tree',seed:{berries:3},days:6,every:3,per:2},peach:{n:'Peach tree',seed:{berries:2,honey:2},days:8,every:2,per:2,map:{r:'#ffb38a',h:'#ffe3cc'}}};
+const SHOP={beret:{n:'Beret',cost:4},shades:{n:'Sunglasses',cost:5},plant:{n:'Potted plant',room:'bedroom',cost:3},lamp:{n:'Reading lamp',room:'bedroom',cost:4},herbs:{n:'Herb pot',room:'kitchen',cost:2},fruit:{n:'Fruit bowl',room:'kitchen',cost:3},poster:{n:'Star poster',room:'living',cost:3},cushion:{n:'Cushions',room:'living',cost:3},teddy:{n:'Teddy',room:'bedroom',cost:3},candle:{n:'Candle',room:'kitchen',cost:2},books:{n:'Book stack',room:'living',cost:2},painting:{n:'Painting',room:'living',cost:4}};
+const DEF={plant:[1,26],lamp:[56,26],teddy:[48,37],herbs:[2,19],fruit:[11,20],candle:[30,18],poster:[26,6],cushion:[5,15],books:[2,38],painting:[8,4]};
+const DECOR=Object.keys(DEF);
+const GIFTS=[{o:'bow'},{r:{honey:2,wool:2}},{o:'crown'},{r:{petals:3}},{o:'scarf'},{o:'star'},{r:{berries:4}}];
+const NEED={berries:6,wool:3,honey:3,fruit:2};
+const FR=[{id:'mira',name:'Mira',g:{pal:11,ears:2,pat:1,shape:2},st:'cozy',ph:'period',day:2,share:true,decor:['plant','lamp'],wish:'honey'},
+ {id:'juno',name:'Juno',g:{pal:2,ears:4,pat:2,shape:1,fx:'glow'},st:'gather',ph:'ovul',day:14,share:true,decor:['lamp'],wish:'berries'},
+ {id:'sasha',name:'Sasha',g:{pal:1,ears:1,pat:6,shape:3},st:'build',ph:'foll',day:8,share:false,decor:['plant'],wish:'wool'}];
+const PGIFT=[{d:1,f:'mira',r:{honey:2},m:'Thinking of you. Tea is on me.'},{d:3,f:'sasha',r:{wool:2},m:'Stay warm and rest up!'}];
+
+/* ---------- state ---------- */
+function fresh(){const t=TODAY,lg={};
+ [-87,-58,-30].forEach((o,k)=>{const s=add(t,o);lg[s]={flow:'heavy',sym:['cramps','tired'],mood:'sad',sleep:'poor'};lg[add(s,1)]={flow:'medium',sym:['cramps','backache'],took:['pain']};lg[add(s,2)]={flow:'light',sym:[]};
+  lg[add(s,13)]={flow:'none',sym:[],mood:'happy',energy:'high'};if(k)lg[add(s,-2)]={flow:'none',sym:['headache','bloating'],mood:'irritable'};if(k)lg[add(s,-3)]={flow:'none',sym:['breasts'],mood:'irritable'}});
+ lg[add(t,-4)]={flow:'none',sym:['headache','breasts'],mood:'irritable'};lg[add(t,-2)]={flow:'heavy',sym:['cramps','tired'],mood:'sad',took:['pain']};lg[add(t,-1)]={flow:'medium',sym:['cramps'],sleep:'okay'};
+ return{v:1,creature:null,egg:rg(),starts:[add(t,-87),add(t,-58),add(t,-30),add(t,-2)],lens:{[add(t,-87)]:5,[add(t,-58)]:6,[add(t,-30)]:5},
+ logs:lg,
+ res:{berries:9,wool:4,honey:3,fruit:2,petals:6},gathered:{},gifts:{},care:{},sent:{},thanked:{},outfits:[],wear:null,
+ built:['garden'],rooms:['bedroom','kitchen'],decor:['plant','teddy','herbs'],dpos:{},plots:[{c:'berry',d:add(t,-2)},{c:'cotton',d:add(t,-5)},null,null],trees:[{t:'apple',d:add(t,-10),h:null},null],watered:{},soaked:{},inv:{},petted:{}}}
+const norm=s=>({tips:{},mode:'regular',cozy:{},usualP:null,usualL:null,anchor:null,act:{},starbook:[],knit:null,fort:null,trees:[null,null],watered:{},self:{},souv:[],found:{},claimed:{},vibes:{},gave:{},wish:null,track:{mood:1,energy:1,sleep:1,took:1,note:1},seen:null,rooms:['bedroom'],decor:[],dpos:{},plots:[null,null,null,null],soaked:{},inv:{},petted:{},hug:{},share:false,...s,built:(s.built||[]).filter(b=>BUILD[b])});
+let S,V=TODAY,CM=TODAY.slice(0,8)+'01',here='bedroom',frame=0,cracks=0,resetArm=false;
+const blank=()=>({...fresh(),starts:[],lens:{},logs:{},built:[],rooms:['bedroom'],decor:[],plots:[null,null,null,null],trees:[null,null],res:{berries:6,wool:3,honey:3,fruit:0,petals:3}});
+const load=()=>{try{const j=JSON.parse(localStorage.getItem(KEY));return j&&j.v===1?j:null}catch(e){return null}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- cycle maths ---------- */
+const sorted=()=>[...S.starts].sort();
+function cyc(){const s=sorted(),g=[];for(let i=1;i<s.length;i++){const d=diff(s[i],s[i-1]);if(d>=18&&d<=45)g.push(d)}return g.length?Math.round(g.reduce((a,b)=>a+b)/g.length):(S.usualL||28)}
+function plen(s){if(S.lens[s])return S.lens[s];const v=Object.values(S.lens);return v.length?Math.round(v.reduce((a,b)=>a+b)/v.length):(S.usualP||5)}
+const loose=()=>S.mode==='irregular'||S.mode==='peri';
+function info(d,raw){const r=info0(d);if(!raw&&S.cozy&&S.cozy[d]&&r.ph!=='period')return{...r,ph:'period',cozy:true};return r}
+function rhythm(d){const a=S.anchor||TODAY,k=((diff(d,a)%28)+28)%28,day=k+1;return{ph:day<=9?'foll':day<=16?'ovul':'lut',day,L:28,P:0,ov:14,last:add(d,-k),next:add(d,28-k),until:28-k,rhythm:true}}
+function info0(d){
+ const st=sorted().filter(s=>s<=d);
+ if(S.mode==='preg'||!st.length)return S.anchor||S.mode==='preg'?rhythm(d):{ph:'none'};
+ const last=st[st.length-1],day=diff(d,last)+1,L=cyc(),P=plen(last),ov=L-14;
+ const ph=day<=P?'period':day<ov-3?'foll':day<=ov+1?'ovul':day<=L?'lut':'late';
+ const next=add(last,L);return{ph,day,L,P,ov,last,next,until:diff(next,d)};
+}
+const log=d=>({flow:'none',sym:[],...(S.logs[d]||{})});
+const cycles=()=>{const s=sorted();return s.map((st,k)=>({st,len:k<s.length-1?diff(s[k+1],st):null,p:plen(st)}))};
+function stats(){const g=cycles().filter(c=>c.len&&c.len>=18&&c.len<=45).map(c=>c.len),P=Object.values(S.lens);
+ const min=g.length?Math.min(...g):null,max=g.length?Math.max(...g):null;
+ const sp=g.length>=2?Math.max(1,Math.ceil((max-min)/2)):3;
+ return{n:g.length,avg:cyc(),min,max,spread:S.mode==='peri'?Math.max(sp,10):S.mode==='irregular'?Math.max(sp,6):sp,pavg:P.length?Math.round(P.reduce((a,b)=>a+b)/P.length):(S.usualP||5)}}
+const pwin=i=>{const sp=stats().spread,a=add(i.next,-sp),b=add(i.next,sp),o={day:'numeric',month:'short'};return fmt(a,o)+'–'+fmt(b,o)};
+function notes(){const out=[],g=cycles().filter(c=>c.len&&c.st<=V),st=stats(),i=info(V);
+ if(st.n>=3&&st.max-st.min>7&&!loose())out.push(`Your cycle length has varied by ${st.max-st.min} days. Cycles that vary are common, for example with stress, illness or travel. If it keeps happening, it's worth mentioning to a doctor.`);
+ g.filter(c=>c.len<21||c.len>35).forEach(c=>out.push(`The cycle that started ${fmt(c.st,{day:'numeric',month:'short'})} was ${c.len} days, outside the usual 21 to 35 days. One unusual cycle is normal now and then.`));
+ cycles().filter(c=>c.p>7&&c.st<=V).forEach(c=>out.push(`The period that started ${fmt(c.st,{day:'numeric',month:'short'})} lasted ${c.p} days. Periods longer than 7 days are worth talking to a doctor about.`));
+ if(S.mode==='preg')return[];
+ if(i.ph==='late'&&i.until<-7&&!loose())out.push(`Your period is ${-i.until} days later than expected. Stress, illness, changes in weight or pregnancy can cause this. A doctor or a test can help if you're unsure.`);
+ return out}
+function patterns(){const by={},s=sorted();
+ for(const[d,l0]of Object.entries(S.logs)){if(d>V)continue;const i=info(d,true);if(i.ph==='none'||i.rhythm)continue;const l={flow:'none',sym:[],...l0},nx=s.find(x=>x>d),before=nx?diff(nx,d):null;
+  const keys=[...l.sym.map(k=>SYM[k])];if(l.mood&&['sad','irritable','anxious'].includes(l.mood))keys.push(MOODS[l.mood]+' mood');
+  keys.forEach(k=>(by[k]=by[k]||[]).push({day:i.day,before,per:i.ph==='period'}))}
+ return Object.entries(by).filter(([k,v])=>v.length>=2).sort((a,b)=>b[1].length-a[1].length).map(([k,v])=>{
+  const pre=v.filter(e=>!e.per&&e.before&&e.before<=6);
+  if(pre.length>=v.length*.6){const a=Math.min(...pre.map(e=>e.before)),b=Math.max(...pre.map(e=>e.before));return{k,n:v.length,t:`usually ${a===b?a:a+' to '+b} day${b>1?'s':''} before your period`}}
+  const pd2=v.filter(e=>e.per);if(pd2.length>=v.length*.6){const a=Math.min(...pd2.map(e=>e.day)),b=Math.max(...pd2.map(e=>e.day));return{k,n:v.length,t:`usually on day${a===b?' '+a:'s '+a+' to '+b} of your period`}}
+  return{k,n:v.length,t:'no clear pattern yet'}})}
+const age=d=>Math.max(0,diff(V,d))+Object.keys(S.watered).filter(w=>w>=d&&w<=V).length;
+function tinfo(t){const o=TREES[t.t],a=age(t.d);if(a<o.days)return{grown:false,a,left:o.days-a};const since=t.h?diff(V,t.h):a-o.days;return{grown:true,a,ready:Math.min(4,Math.floor(Math.max(0,since)/o.every)*o.per),next:o.every-Math.max(0,since)%o.every}}
+const stage=()=>{const b=S.creature&&S.creature.born;if(!b)return 2;let c=sorted().filter(x=>x>b&&x<=V).length;if(info(V,true).rhythm)c=Math.max(c,Math.floor(Math.max(0,diff(V,b))/28));return c>=3?2:c>=1?1:0};
+function inbox(){const i=info(V),out=[];
+ if(i.ph!=='none'&&!i.rhythm)PGIFT.forEach((g,k)=>{const id=i.last+':'+k;if(i.day>=g.d&&!S.claimed[id])out.push({id,...g})});
+ if(S.wish&&V>S.wish.d){const id='wish:'+S.wish.d;if(!S.claimed[id])out.push({id,d:0,f:'juno',r:{[S.wish.k]:2},m:'Saw your wish list. Here you go!',wish:1})}
+ return out}
+let petUntil=0;
+function mood(i,l){if(Date.now()<petUntil)return'happy';if(l.sym.includes('low')||l.mood==='sad'||l.mood==='anxious')return'low';if(i.ph==='period'||l.sym.includes('tired'))return'sleepy';if(i.ph==='ovul')return'happy';if(i.ph==='late'||(i.ph==='lut'&&i.day>i.L-4))return'low';return'normal'}
+const NAME=()=>S.creature?S.creature.name:'Your egg';
+const afford=c=>Object.entries(c).every(([k,v])=>S.res[k]>=v);
+const pay=c=>Object.entries(c).forEach(([k,v])=>S.res[k]-=v);
+const gain=r=>Object.entries(r).forEach(([k,v])=>S.res[k]+=v);
+const costTxt=c=>Object.entries(c).map(([k,v])=>v+' '+k).join(', ')||'free';
+const hearts=d=>Math.min(3,(S.care[d]||[]).length+(S.soaked[d]?2:0)+(S.petted[d]?1:0)+((S.act||{})[d]||[]).length);
+const did=(d,k)=>((S.act||{})[d]||[]).includes(k);
+const fortN=i=>S.fort&&S.fort.st===i.last?S.fort.n:0;
+const visitDay=i=>i.ph==='period'&&(i.day===2||i.day===4);
+const dp=k=>{const d=S.dpos[k];if(d)return d;const r=SHOP[k].room;return{r:S.rooms.includes(r)?r:null,x:DEF[k][0],y:DEF[k][1]}};
+const inRoom=r=>S.decor.filter(k=>dp(k).r===r);
+const locked=p=>ROOMS.includes(p)&&!S.rooms.includes(p);
+let DECO=false,SEL=null,drag=null;
+const places=()=>[...ROOMS,...['garden','spring','tea_house'].filter(b=>S.built.includes(b))];
+const invited=p=>{const id=(S.inv[V]||{})[p];return id&&FR.find(f=>f.id===id)};
+function gatherYield(i){const y={...YIELD[i.ph]};if(S.built.includes('garden'))y.berries+=1;if(stage()===2)y.honey=(y.honey||0)+1;if(S.soaked[V])for(const k in y)y[k]=Math.ceil(y[k]*1.5);return y}
+
+/* ---------- scene ---------- */
+let ctx=$('#scene').getContext('2d');
+const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+const ell=(cx,cy,rx,ry,c,c2)=>{for(let y=Math.floor(cy-ry);y<=cy+ry;y++)for(let x=Math.floor(cx-rx);x<=cx+rx;x++){const e=((x-cx)/rx)**2+((y-cy)/ry)**2;if(e<=1)rect(x,y,1,1,c2&&e>.55?c2:c)}};
+function wall(c,dot){rect(0,0,64,34,c);for(let y=3;y<30;y+=6)for(let x=(y%12?1:4);x<64;x+=6)rect(x,y,1,1,dot);rect(0,31,64,2,'#fff3e6');rect(0,33,64,1,'rgba(0,0,0,.2)')}
+function floor(a,b){rect(0,34,64,14,a);[38,42,46].forEach(y=>rect(0,y,64,1,b));for(let y=34;y<48;y+=4)for(let x=(y%8?6:16);x<64;x+=20)rect(x,y,1,4,b)}
+const SC={period:{wall:'#3b2150',dot:'#45285c',sky:'#1b1640',orb:'#fff1c1',fl:'#5a3346',fl2:'#4b2a3b',rug:'#7d3a63',rug2:'#9b4a7c',night:1},
+ foll:{wall:'#f7c9d6',dot:'#f2b8c9',sky:'#bfe3ff',orb:'#ffe07a',fl:'#c98a6b',fl2:'#b67a5c',rug:'#e86f98',rug2:'#f59ab8'},
+ ovul:{wall:'#ffe0b8',dot:'#ffd29c',sky:'#8fd0ff',orb:'#ffd23f',fl:'#c98a6b',fl2:'#b67a5c',rug:'#f2a33d',rug2:'#ffc66b'},
+ lut:{wall:'#c99bbf',dot:'#bb8db2',sky:'#f59b6b',orb:'#ffe0a0',fl:'#9a6a5a',fl2:'#87594b',rug:'#8e5aa8',rug2:'#a877c2',low:1}};
+SC.late=SC.lut;SC.none=SC.foll;
+function win(x,y,w,h,c){rect(x,y,w,h,OUT);rect(x+1,y+1,w-2,h-2,c.sky);const ox=x+w/2+2,oy=c.low?y+h-4:y+5;
+ for(let yy=y+1;yy<y+h-1;yy++)for(let xx=x+1;xx<x+w-1;xx++){if((xx-ox)**2+(yy-oy)**2<=9){if(c.night&&(xx-ox-2)**2+(yy-oy+1)**2<=7)continue;rect(xx,yy,1,1,c.orb)}}
+ if(c.night)[[x+3,y+2],[x+w-3,y+h-4],[x+4,y+h-5]].forEach(([a,b])=>rect(a,b,1,1,'#fff'));
+ rect(x+(w>>1),y+1,1,h-2,'#fff3e6');rect(x+1,y+(h>>1),w-2,1,'#fff3e6');rect(x-2,y+h,w+4,1,'#fff3e6');rect(x-2,y+h+1,w+4,1,'rgba(0,0,0,.25)')}
+const PLACES={
+ bedroom:{pos:[24,25],bg(i,c){wall(c.wall,c.dot);win(40,6,17,15,c);
+   rect(2,21,25,1,'#9a6a4a');rect(2,22,25,1,'#6e4733');rect(4,23,1,2,'#6e4733');rect(24,23,1,2,'#6e4733');
+   ['berries','wool','honey'].forEach((k,n)=>{if(S.res[k]>0)plot(ctx,iconPx(k),3+n*8,13)});
+   floor(c.fl,c.fl2);ell(31.5,43,15,3.6,c.rug,c.rug2);
+   if(c.night)ell(31.5,42,18,5,'rgba(255,214,150,.12)');
+   const fn=i.ph==='period'?fortN(i):0;
+   if(fn>=4)for(let x=2;x<38;x+=5){const col=['#ff6f9a','#ffd23f','#8fdcc0','#8cc8f2'][(x/5|0)%4];rect(x,3,5,1,'#fff3e6');rect(x+1,4,3,1,col);rect(x+2,5,1,1,col)}
+   if(fn>=1)for(let y=12;y<44;y++){const w=Math.round((y-12)*.62),inner=y>=24?Math.round((y-24)*.55):-1;for(let x=32-w;x<=32+w;x++){const d=Math.abs(x-32);rect(x,y,1,1,d===w?OUT:d<=inner?'#2a1840':((y>>2)%2?'#9b7ce0':'#7d5cc4'))}}
+   if(fn>=2){ell(14,41,5,3,'#fff3e6','#e8dff0');ell(50,41,5,3,'#ffb3cb','#f497b6')}
+   if(fn>=3)for(let y=14;y<44;y+=3){const w=Math.round((y-12)*.62),on=(y/3+frame)%2;rect(32-w,y,1,1,on?'#ffd23f':'#fff6c2');rect(32+w,y,1,1,on?'#fff6c2':'#ff9bbd')}
+   if(fn>=5){ell(20,45,4,2,'#8fdcc0','#5fae6a');ell(44,45,4,2,'#ffe07a','#f2b33d')}},
+  fg(i,l,b){const care=S.care[V]||[];
+   if(i.ph==='period'||l.sym.includes('tired')){const z=b?0:1;[[33,20+z],[37,15+z]].forEach(([x,y])=>[[0,0],[1,0],[2,0],[1,1],[0,2],[1,2],[2,2]].forEach(([a,d])=>rect(x+a,y+d,1,1,'#e9d9ff')))}
+   if(visitDay(i))drawCr(FR[1].g,{mood:'happy'},46,25);
+   if(care.includes('tea'))plot(ctx,iconPx('tea'),4,37);
+   if(care.includes('snack')||l.sym.includes('cravings'))plot(ctx,iconPx('berries'),13,38);
+   if(l.sym.includes('cramps'))plot(ctx,iconPx('hwb'),38,36);
+   if(S.gathered[V]&&i.ph!=='period'){plot(ctx,iconPx('berries'),44,37);plot(ctx,iconPx('wool'),51,38)}}},
+ kitchen:{pos:[24,25],bg(i,c){rect(0,0,64,34,'#fde8d0');for(let y=0;y<26;y+=4)rect(0,y,64,1,'#f3d3b0');for(let x=0;x<64;x+=4)rect(x,0,1,26,'#f3d3b0');
+   win(6,3,15,12,c);
+   rect(40,14,24,1,'#9a6a4a');rect(40,15,24,1,'#6e4733');['berries','wool','honey'].forEach((k,n)=>{if(S.res[k]>0)plot(ctx,iconPx(k),40+n*8,6)});
+   rect(0,26,40,8,'#9a6a4a');rect(0,26,40,1,'#c49a7a');for(let x=3;x<40;x+=9)rect(x,28,6,5,'#b37e5a');
+   rect(44,21,18,13,'#5a4a5e');rect(44,21,18,1,'#7a6a80');rect(47,24,12,7,'#3a2f40');rect(49,18,8,3,'#8e8496');rect(48,17,10,1,OUT);
+   for(let y=34;y<48;y+=4)for(let x=0;x<64;x+=4)rect(x,y,4,4,((x+y)/4)%2?'#f4c6d3':'#fbe3ea');
+},dim:'rgba(30,10,50,.28)',
+  fg(i,l,b){if(b)[[51,14],[54,12]].forEach(([x,y])=>rect(x,y,1,2,'#e8dff0'))}},
+ living:{pos:[22,25],bg(i,c){rect(0,0,64,34,'#d9c2f0');for(let x=0;x<64;x+=6)rect(x,0,2,31,'#cdb2e8');rect(0,31,64,2,'#fff3e6');rect(0,33,64,1,'rgba(0,0,0,.2)');
+   rect(42,12,20,22,'#a89aa8');rect(42,12,20,2,'#c8bcc8');rect(46,20,12,14,'#2a1a2e');
+   floor('#9a6a5a','#87594b');ell(30,43,16,3.6,'#5b8fc4','#7aa8d6');
+   rect(1,22,20,12,'#e86f98');rect(1,20,20,4,'#f59ab8');rect(1,20,3,14,'#c94f7a');rect(18,20,3,14,'#c94f7a');rect(2,34,2,2,OUT);rect(17,34,2,2,OUT);
+},dim:'rgba(30,10,50,.25)',
+  fg(i,l,b){const f=b?0:1;rect(48,28-f,8,6+f,'#ff8a3d');rect(50,25+f,4,9-f,'#ffd23f');rect(51,30,2,4,'#fff6c2')}},
+ garden:{pos:[6,25],bg(i,c){rect(0,0,64,16,c.night?'#2a2456':'#a9dcff');rect(0,16,64,8,c.night?'#3b3470':'#d4efff');
+   if(c.night){rect(52,4,3,3,'#fff1c1');[[8,3],[30,6],[44,2]].forEach(([x,y])=>rect(x,y,1,1,'#fff'))}else{rect(52,3,4,4,'#ffd23f')}
+   S.trees.forEach((t,k)=>{const cx=32+k*20;if(!t){rect(cx-2,23,5,1,'#8a5a3a');return}const o=TREES[t.t],ti=tinfo(t),fc=o.map?o.map.r:'#e8467c';
+    if(ti.a<2){rect(cx,20,1,4,'#3f8a4f');rect(cx-1,20,1,1,'#5fae6a');rect(cx+1,21,1,1,'#5fae6a');rect(cx-1,19,1,1,'#7cc98a')}
+    else if(!ti.grown){rect(cx,15,1,9,'#7a4a32');ell(cx+.5,13,3.5,3,'#5fae6a','#3f8a4f');rect(cx-1,11,1,1,'#7cc98a')}
+    else{rect(cx-1,13,3,11,'#7a4a32');rect(cx-2,23,5,1,'#5a3424');ell(cx+.5,9,7.5,6,'#5fae6a','#3f8a4f');rect(cx-4,6,2,1,'#7cc98a');rect(cx+2,5,2,1,'#7cc98a');
+     [[cx-4,9],[cx+3,7],[cx,12],[cx+4,11]].slice(0,ti.ready).forEach(([a,b2])=>{rect(a,b2,2,2,fc);rect(a,b2,1,1,'#fff3e6')})}});
+   rect(0,24,64,24,'#7cc98a');for(let x=0;x<64;x+=3)rect(x,22,1,6,'#c49a7a');rect(0,23,64,1,'#9a6a4a');rect(0,26,64,1,'#9a6a4a');
+   for(let k=0;k<30;k++)rect((k*23)%64,30+(k*7)%18,1,2,'#5fae6a');
+   const wet=S.watered[V];
+   S.plots.forEach((p,k)=>{const x=23+(k%2)*19,y=31+(k>>1)*9;rect(x,y,16,6,wet?'#6a4026':'#8a5a3a');rect(x,y,16,1,wet?'#86583a':'#a8744e');
+    if(wet&&frame&&!REDUCE)[[x+2,y+3],[x+13,y+4],[x+7,y+5]].forEach(([a,b2])=>rect(a,b2,1,1,'#8fc8f2'));
+    if(!p)return;const o=CROPS[p.c],g=age(p.d),st=g>=o.days?3:Math.min(2,Math.floor(g/o.days*3));const cx=x+8;
+    if(st===0)[[cx-4,y+2],[cx,y+3],[cx+4,y+2]].forEach(([a,b2])=>rect(a,b2,1,1,'#3a2a1e'));
+    if(st>=1)[cx-4,cx,cx+4].forEach(a=>{rect(a,y-1,1,3,'#3f8a4f');rect(a-1,y-1,1,1,'#5fae6a')});
+    if(st>=2)[cx-4,cx,cx+4].forEach(a=>{rect(a-1,y-4,3,4,'#5fae6a');rect(a,y-5,1,1,'#7cc98a')});
+    if(st===3)[cx-4,cx,cx+4].forEach(a=>{rect(a-1,y-4,1,1,o.fc);rect(a+1,y-3,1,1,o.fc);rect(a,y-5,1,1,o.fc)})})}},
+ spring:{pos:[14,22],fpos:[34,22],bg(i,c){rect(0,0,64,14,c.night?'#3a2a6a':'#7a5a9e');rect(0,14,64,12,c.night?'#6a4a8a':'#c98ab8');
+   [[0,26,14,8],[10,22,18,12],[40,20,24,14]].forEach(([x,y,w,h])=>{rect(x,y,w,h,'#5a4a6e');rect(x,y,w,1,'#7a6a8e')});
+   rect(0,30,64,18,'#6e8a6a');ell(32,39,27,7,'#8e8496');ell(32,39,25,6,'#8fc8f2','#a8d8f8')},
+  fg(i,l,b){for(let y=37;y<46;y++)for(let x=7;x<58;x++){const e=((x-32)/25)**2+((y-39)/6)**2;if(e<=1)rect(x,y,1,1,'rgba(143,200,242,.82)')}
+   [[12,40],[30,42],[48,40]].forEach(([x,y])=>rect(x,y,3,1,'#d8f0ff'));
+   const s=b?0:1;[[20,18-s],[24,14+s],[44,16-s],[40,12+s],[30,10-s]].forEach(([x,y])=>{rect(x,y,1,3,'rgba(255,255,255,.6)');rect(x+1,y-2,1,2,'rgba(255,255,255,.4)')})}},
+ tea_house:{pos:[10,25],fpos:[40,25],bg(i,c){rect(0,0,64,34,'#b9805a');for(let x=0;x<64;x+=5)rect(x,0,1,34,'#a6704c');
+   rect(0,10,64,1,'#7a4a32');rect(0,18,64,1,'#7a4a32');
+   for(let x=2;x<62;x+=6){rect(x,6,4,4,'#fff3e6');rect(x+1,7,2,1,['#e8467c','#5fae6a','#f2b33d','#8fc8f2'][(x/6|0)%4]);rect(x,14,4,4,'#fff3e6')}
+   [[12,0],[50,0]].forEach(([x])=>{rect(x+2,0,1,3,OUT);rect(x,3,5,5,'#e8467c');rect(x+1,4,3,3,'#ffb0c8');rect(x,8,5,1,OUT)});
+   rect(0,22,64,12,'#7a4a32');rect(0,22,64,1,'#a6704c');rect(0,31,64,2,'#5a3424');
+   rect(0,34,64,14,'#6e3e2e');[38,42,46].forEach(y=>rect(0,y,64,1,'#5a3424'));
+   ell(32,41,10,2.5,'#c49a7a','#a6704c');rect(31,43,2,4,'#5a3424');
+   if(i.ph==='period')rect(0,0,64,48,'rgba(30,10,50,.2)')},
+  fg(i,l,b){plot(ctx,iconPx('tea'),27,33);if(invited('tea_house'))plot(ctx,iconPx('tea'),33,33)}}};
+
+const parts=[];
+function drawCr(g,o,x,y){const fx=g.fx,t=REDUCE?0:tick,pet=o.pet;
+ if(fx==='rainbow')o={...o,hue:(t*7)%360};
+ const px=creature(g,o);
+ if(fx==='glow'){const a=pet?.95:REDUCE?.45:.3+.25*Math.sin(t/4),on=new Set(px.map(p=>p[0]+','+p[1])),r1=new Set(),r2=new Set();
+  px.forEach(([a1,b1])=>[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const k=(a1+dx)+','+(b1+dy);if(!on.has(k))r1.add(k)}));
+  r1.forEach(k=>{const[a1,b1]=k.split(',').map(Number);[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const k2=(a1+dx)+','+(b1+dy);if(!on.has(k2)&&!r1.has(k2))r2.add(k2)})});
+  r2.forEach(k=>{const[a1,b1]=k.split(',').map(Number);rect(x+a1,y+b1,1,1,`rgba(255,226,120,${(a*.45).toFixed(2)})`)});
+  r1.forEach(k=>{const[a1,b1]=k.split(',').map(Number);rect(x+a1,y+b1,1,1,`rgba(255,240,170,${a.toFixed(2)})`)})}
+ if(fx==='ghost'){const c=document.createElement('canvas');c.width=16;c.height=18;plot(c.getContext('2d'),px,0,0);ctx.globalAlpha=.72+.1*Math.sin(t/4);ctx.drawImage(c,x,y-1-Math.round(Math.sin(t/5)));ctx.globalAlpha=1}
+ else plot(ctx,px,x,y);
+ if(fx==='galaxy'){const body=px.filter(p=>p[2]===PALS[g.pal][0]||p[2]===PALS[g.pal][2]);for(let k=0;k<4;k++){const p=body[(Math.floor(t/2)*7+k*31)%body.length];if(p)rect(x+p[0],y+p[1],1,1,k%2?'#ffffff':'#ffd23f')}}
+ if(fx==='glow'&&t%8<4)[[x-1,y+4],[x+16,y+9]].forEach(([a,d])=>rect(a,d,1,1,'#fff6c2'));
+ if(pet&&(fx||g.pal>=SHINY))for(let k=0;k<7;k++){const an=k*0.9+t*.35,r=10+(t+k)%3,sx=x+8+Math.round(Math.cos(an)*r),sy=y+10+Math.round(Math.sin(an)*r*.85),c=['#fff6c2','#ffd23f','#ffffff'][k%3];
+  if((t+k)%3)rect(sx,sy,1,1,c);else{rect(sx,sy-1,1,3,c);rect(sx-1,sy,3,1,c)}}}
+function draw(){
+ if(!PLACES[here])here='bedroom';
+ const i=info(V),l=log(V),c=SC[i.ph],b=frame,P=PLACES[here];
+ ctx.clearRect(0,0,64,48);P.bg(i,c);
+ if(locked(here)){rect(0,0,64,48,'rgba(18,8,22,.62)');
+  [[20,32,12,10],[33,34,11,8],[26,24,10,8]].forEach(([x,y,w,h])=>{rect(x,y,w,h,OUT);rect(x+1,y+1,w-2,h-2,'#b37e5a');rect(x+1,y+1,w-2,1,'#c49a7a');rect(x+1,y+(h>>1),w-2,1,'#8a5a3a')});
+  return}
+ const room=ROOMS.includes(here),front=k=>dp(k).y+8>41;
+ if(room){inRoom(here).filter(k=>!front(k)).forEach(k=>decoPx(k,c));if(P.dim&&i.ph==='period')rect(0,0,64,48,P.dim)}
+ if(S.creature){
+  const [x,y]=P.pos,bob=b&&!REDUCE?1:0;
+  drawCr(S.creature.g,{mood:mood(i,l),blanket:here==='bedroom'&&(S.care[V]||[]).includes('blanket'),outfit:S.wear,stage:stage(),pet:Date.now()<petUntil},x,y+bob);
+  const f=invited(here);if(f&&P.fpos)drawCr(f.g,{mood:'happy'},P.fpos[0],P.fpos[1]+(bob?0:1));
+  if(P.fg)P.fg(i,l,b);
+  if(S.creature.g.pal>=SHINY&&!S.creature.g.fx&&!b)[[x-2,y+5],[x+16,y+7],[x+1,y-1]].forEach(([a,d])=>{rect(a,d-1,1,3,'#ffd23f');rect(a-1,d,3,1,'#ffd23f')});
+  if(i.ph==='ovul'&&b&&here==='bedroom')[[21,29],[41,27],[19,38]].forEach(([a,d])=>{rect(a,d-1,1,3,'#fff6c2');rect(a-1,d,3,1,'#fff6c2')});
+  parts.forEach(p=>{const yy=Math.round(p.y);if(p.s){const c=p.l%2?'#ffd23f':'#fff6c2';rect(p.x,yy-1,1,3,c);rect(p.x-1,yy,3,1,c);return}[[1,0],[3,0],[0,1],[1,1],[2,1],[3,1],[4,1],[1,2],[2,2],[3,2],[2,3]].forEach(([a,d])=>rect(p.x+a,yy+d,1,1,'#ff6f9a'))});
+ }
+ if(room)inRoom(here).filter(front).forEach(k=>decoPx(k,c));
+ if(room&&DECO)inRoom(here).forEach(k=>{const d=dp(k),on=k===SEL,col=on?'#fff':'rgba(255,255,255,.7)';
+  for(let t=0;t<10;t++)if(on||(t+b)%2){rect(d.x-1+t,d.y-1,1,1,col);rect(d.x-1+t,d.y+8,1,1,col);rect(d.x-1,d.y-1+t,1,1,col);rect(d.x+8,d.y-1+t,1,1,col)}});
+}
+function decoPx(k,c){const d=dp(k);plot(ctx,iconPx(k),d.x,d.y);
+ if(c.night&&(k==='lamp'||k==='candle')){ell(d.x+3.5,d.y+2,8,7,'rgba(255,210,122,.16)')}}
+
+/* ---------- egg ---------- */
+const EGG=['......oooo......','....oowwwwoo....','...owwwwwwwwo...','..owwwswwwwwwo..','..owwwwwwswwwo..','.owwswwwwwwwwwo.','.owwwwwwwwswwwo.','.owwwwwwswwwwwo.','.owswwwwwwwwwwo.','.owwwwwwwwwswwo.','..owwwswwwwwwo..','..owwwwwwwwwwo..','...owwwwwwwwo...','....oowwwwoo....','......oooo......'];
+const CRK=[[[7,3],[8,4],[7,5]],[[6,6],[5,7],[8,5],[9,6]],[[4,7],[10,7],[11,8],[9,9]]];
+function drawEgg(){const c=$('#eggc'),e=c.getContext('2d'),rr=rar(S.egg);e.clearRect(0,0,16,18);const P=PALS[S.egg.pal];c.classList.remove('r1','r2');if(rr)c.classList.add('r'+rr);
+ EGG.forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch==='.')return;e.fillStyle=ch==='o'?OUT:ch==='s'?(rr?'#ffd23f':P[0]):(rr===2?'#f6eeff':rr?'#fff8e0':'#fff6ee');e.fillRect(x,y+2,1,1)}));
+ if(rr)[[5,5],[10,9],[6,12]].forEach(([x,y])=>{e.fillStyle='#ffffff';e.fillRect(x,y,1,1)});
+ CRK.slice(0,cracks).flat().forEach(([x,y])=>{e.fillStyle=OUT;e.fillRect(x,y+2,1,1)})}
+
+/* ---------- place panel ---------- */
+function inviteRow(p){const f=invited(p);
+ if(f)return`<p class="done">${f.name}'s moonling is here with you</p>`;
+ return`<div class="row"><span class="hint">Invite a friend:</span>${FR.map(fr=>`<button class="btn sm alt" data-act="invite" data-v="${fr.id}"><img class="ic" src="${crURL(fr.g,{mood:'happy'})}" alt="">${fr.name}</button>`).join('')}</div>`}
+function cozyPanel(i,n){
+ const back='<button class="btn sm alt" data-act="cozy" data-v="">Close</button>';
+ if(ACTV==='stars'){const dn=did(V,'stars'),C=dn&&CONST.find(c=>c.n===S.found_const)||CONST[S.starbook.length%CONST.length];
+  const shown=dn?C.p.length:SKY,uniq=C.p.filter((q,j)=>C.p.findIndex(r=>r[0]===q[0]&&r[1]===q[1])===j);
+  const pts=C.p.slice(0,shown).map(([x,y])=>x+','+y).join(' ');
+  return`<div class="row" style="justify-content:space-between"><p class="px">Stargazing</p>${back}</div>
+   <p class="hint">${dn?`You found <b>${esc(S.found_const||C.n)}</b> tonight. A new one appears every night of your period.`:`Lie back with ${n} and look out of the window. Tap the bright star, then the next one, to find tonight's constellation.`}</p>
+   <div class="sky">${DIM.map(([x,y])=>`<span class="dim" style="left:${x}%;top:${y}%"></span>`).join('')}
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#ffd23f" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+    ${uniq.map(([x,y])=>{const j=C.p.findIndex(r=>r[0]===x&&r[1]===y),on=dn||j<SKY,nx=!dn&&C.p[SKY]&&C.p[SKY][0]===x&&C.p[SKY][1]===y;return`<button class="st ${on?'on':''} ${nx?'nx':''}" style="left:${x}%;top:${y}%" data-act="star" data-v="${x},${y}" aria-label="${nx?'Next star':'Star'}" ${dn?'disabled':''}><i></i></button>`}).join('')}</div>
+   ${dn?'':`<p class="hint">${SKY} of ${C.p.length} stars connected</p>`}`}
+ if(ACTV==='knit'){const kn=S.knit,dn=did(V,'knit');
+  if(!kn)return`<div class="row" style="justify-content:space-between"><p class="px">Knitting</p>${back}</div><p class="hint">Cozy up on the sofa and knit something with the wool ${n} gathered. One row a day, 1 wool each. These outfits can only be made during your period.</p>
+   <div class="ward">${Object.entries(KNIT).map(([k,o])=>{const made=S.outfits.includes(k);return`<div><img src="${crURL(S.creature.g,{mood:'happy',outfit:k,stage:stage()})}" alt="${n} wearing the ${o.n.toLowerCase()}">${o.n}<span class="hint">${o.rows} rows · ${o.rows} wool</span>${made?'<span class="done">Made</span>':`<button class="btn sm" data-act="kpick" data-v="${k}">Start</button>`}</div>`}).join('')}</div>`;
+  const o=KNIT[kn.p];
+  return`<div class="row" style="justify-content:space-between"><p class="px">Knitting: ${o.n}</p>${back}</div>
+   <div class="row" style="align-items:center;gap:16px"><img src="${crURL(S.creature.g,{mood:'happy',outfit:kn.p,stage:stage()})}" alt="How ${n} will look in the ${o.n.toLowerCase()}" style="width:80px;height:80px;image-rendering:pixelated;background:var(--chip);border-radius:12px;padding:6px">
+   <div class="knit" style="flex:1">${Array.from({length:o.rows},(_,r)=>`<i class="${r<kn.rows?'':'todo'}" style="${r<kn.rows?`background:${r%2?o.col:'#fff3e6'}`:''}"></i>`).reverse().join('')}</div>
+   </div><p class="hint">${kn.rows} of ${o.rows} rows. ${dn?'That\'s enough knitting for today. Your hands deserve a rest too.':'Knitting is slow and calming. One row a day.'}</p>
+   <div class="row"><button class="btn" data-act="knitrow" ${dn||!afford({wool:1})?'disabled':''}>${ic('wool')}Knit a row <small>1 wool</small></button>${afford({wool:1})?'':'<span class="hint">No wool left. Friends can send some.</span>'}</div>`}
+ if(ACTV==='fort'){const fn=fortN(i),dn=did(V,'fort');
+  return`<div class="row" style="justify-content:space-between"><p class="px">Blanket fort</p>${back}</div>
+   <p class="hint">Build a cozy fort in the bedroom, one piece each day of your period. It gets packed away when your period ends.</p>
+   <div class="fortl">${FORT.map((t,k)=>`<span class="${k<fn?'':'lock'}">${ic(k<fn?'heart':'house')}${t}${k<fn?' ✓':''}</span>`).join('')}</div>
+   ${fn>=FORT.length?`<p class="done">The fort is finished. ${n} is so snug!</p>`:dn?'<p class="hint">You added a piece today. Come back tomorrow for the next one.</p>':`<div class="row"><button class="btn" data-act="fortadd">${ic('house')}Add the ${FORT[fn].toLowerCase()}</button></div>`}`}
+ return''}
+function placePanel(i){
+ const n=esc(NAME()),pl=here,well=i.ph!=='period'&&i.ph!=='none';
+ if(!S.creature)return'';
+ if(ACTV&&i.ph==='period')return cozyPanel(i,n);
+ if(ROOMS.includes(pl)){
+  if(locked(pl))return`<p class="px">${PLACE[pl].n} <span class="hint">· not built yet</span></p><p class="hint">${PLACE[pl].d.replace('{n}',n)} Build it when ${n} feels well.</p>
+   <div class="row"><button class="btn" data-act="upgrade" data-v="${pl}" ${well&&afford(UPG[pl].cost)?'':'disabled'}>${ic('house')}Build the ${PLACE[pl].n.toLowerCase()} <small>${costTxt(UPG[pl].cost)}</small></button>${well?'':`<span class="hint">${n} is too tired to build during your period</span>`}</div>`;
+  const here_=inRoom(pl),other=S.decor.filter(k=>dp(k).r!==pl),where=k=>dp(k).r?'in the '+PLACE[dp(k).r].n.toLowerCase():'put away';
+  if(DECO)return`<div class="row" style="justify-content:space-between"><p class="px">Decorating: ${PLACE[pl].n}</p><button class="btn sm" data-act="deco">Done</button></div>
+   <p class="hint">Drag things on the picture to move them. Use the room buttons to decorate another room.</p>
+   ${here_.length?`<div class="dlist">${here_.map(k=>`<div><span>${ic(k)}${SHOP[k].n}</span><button class="btn sm alt" data-act="stow" data-v="${k}">Put away</button></div>`).join('')}</div>`:'<p class="hint">Nothing in this room yet.</p>'}
+   ${other.length?`<p class="hint">Your other things</p><div class="dlist">${other.map(k=>`<div><span>${ic(k)}${SHOP[k].n} <small class="hint">${where(k)}</small></span><button class="btn sm" data-act="bring" data-v="${k}">Bring here</button></div>`).join('')}</div>`:''}
+   ${S.built.includes('tea_house')?'':'<p class="hint">Build the tea house to buy more decorations.</p>'}`;
+  return`<p class="px">${PLACE[pl].n}</p><p class="hint">${PLACE[pl].d.replace('{n}',n)}</p>
+   <div class="row"><button class="btn" data-act="deco" ${S.decor.length?'':'disabled'}>${ic('cushion')}Decorate</button><span class="hint">${S.decor.length?here_.length+' thing'+(here_.length===1?'':'s')+' in this room':'Buy decorations at the tea house'}</span></div>`}
+ if(pl==='garden'){
+  const wt=S.watered[V],dd=x=>x+' day'+(x===1?'':'s');
+  return`<p class="px">Berry garden</p><p class="hint">${well?'Plant seeds and trees while '+n+' feels well. Watering once a day makes everything grow a day faster. What you harvest is saved for your next period.':n+' is resting, so no planting until your period ends. You can still water, harvest and pick fruit.'}</p>
+   <div class="row">${wt?'<span class="done">Watered today</span>':`<button class="btn" data-act="water">${ic('spring')}Water the garden</button>`}</div>
+   <p class="hint">Fruit trees take a while to grow, then give fruit again and again.</p>
+   ${S.trees.map((t,k)=>{
+    if(!t&&!well)return`<div class="plot"><b>Tree ${k+1}</b><span class="hint">Empty. Plant when ${n} feels better.</span></div>`;
+    if(!t)return`<div class="plot"><b>Tree ${k+1}</b>${Object.entries(TREES).map(([c,o])=>`<button class="btn sm alt" data-act="tplant" data-v="${k}:${c}" ${afford(o.seed)?'':'disabled'}>${ic('apple','',o.map)}${o.n} <small>${costTxt(o.seed)}</small></button>`).join('')}</div>`;
+    const o=TREES[t.t],ti=tinfo(t);
+    return`<div class="plot"><b>Tree ${k+1}</b>${ic('apple','',o.map)}<span>${o.n}</span>${!ti.grown?`<span class="hint">${ti.a<2?'a little sprout':'growing'} · grown in ${dd(ti.left)}</span>`:ti.ready?`<button class="btn sm" data-act="pick" data-v="${k}">Pick ${ti.ready} fruit</button>`:`<span class="hint">new fruit in ${dd(ti.next)}</span>`}</div>`}).join('')}
+   <p class="hint">Seed plots</p>
+   ${S.plots.map((p,k)=>{
+    if(!p&&!well)return`<div class="plot"><b>Plot ${k+1}</b><span class="hint">Empty. Plant when ${n} feels better.</span></div>`;
+    if(!p)return`<div class="plot"><b>Plot ${k+1}</b>${Object.entries(CROPS).map(([c,o])=>`<button class="btn sm alt" data-act="plant" data-v="${k}:${c}" ${afford(o.seed)?'':'disabled'}>${ic(o.ic)}${o.n} <small>${costTxt(o.seed)}</small></button>`).join('')}</div>`;
+    const o=CROPS[p.c],g=age(p.d),left=o.days-g,st=left<=0?'ready':g>=o.days*2/3?'nearly there':g>=o.days/3?'sprouting':'seeds planted';
+    return`<div class="plot"><b>Plot ${k+1}</b>${ic(o.ic)}<span>${o.n}</span>${left<=0?`<button class="btn sm" data-act="harvest" data-v="${k}">Harvest <small>${costTxt(o.yield)}</small></button>`:`<span class="hint">${st} · ready in ${dd(left)}</span>`}</div>`}).join('')}`}
+ if(pl==='spring'){
+  const s=S.soaked[V];
+  return`<p class="px">Hot spring</p><p class="hint">${i.ph==='period'?'Warm water eases a sore body. Soaking gives 2 comfort hearts.':'A relaxed moonling gathers more: soaking adds 50% to today\'s gathering.'}</p>
+   <div class="row">${s?'<span class="done">Soaked today</span>':`<button class="btn" data-act="soak">${ic('spring')}Soak together</button>`}</div>${inviteRow('spring')}`}
+ if(pl==='tea_house'){
+  return`<p class="px">Tea house</p><p class="hint">Spend kindness petals on outfits and decorations. You have ${S.res.petals}.</p>
+   <div class="ward">${Object.entries(SHOP).map(([k,s])=>{const own=s.room?S.decor.includes(k):S.outfits.includes(k);
+    return`<div><img src="${s.room?icURL(k):crURL(S.creature.g,{mood:'happy',outfit:k})}" alt="">${s.n}<span class="hint">${s.room?'for the '+PLACE[s.room].n.toLowerCase():'outfit'}</span>${own?'<span class="done">Owned</span>':`<button class="btn sm" data-act="buy" data-v="${k}" ${S.res.petals>=s.cost?'':'disabled'}>${s.cost} petals</button>`}</div>`}).join('')}</div>${inviteRow('tea_house')}`}
+ return'';
+}
+
+/* ---------- render ---------- */
+const cap=t=>t[0].toUpperCase()+t.slice(1);
+const ONBEGGS=[{pal:0,ears:1,pat:0,shape:0},{pal:3,ears:6,pat:0,shape:2},{pal:1,ears:0,pat:0,shape:1}];
+function renderOnb(){const o=$('#onb');o.hidden=!ONB;if(!ONB)return;const b=ONB,steps=b.mode==='preg'?[0,1,4]:[0,1,2,3,4],ix=steps.indexOf(b.step);
+ const dots=`<div class="odots" aria-label="Step ${ix+1} of ${steps.length}">${steps.map((_,k)=>`<i class="${k<=ix?'on':''}"></i>`).join('')}</div>`;
+ const nav=(next,lab='Next',dis=false)=>`<div class="row"><button class="btn" data-act="onb" data-v="${next}" ${dis?'disabled':''}>${lab}</button>${ix>0?'<button class="btn alt" data-act="onb" data-v="back">Back</button>':''}</div>`;
+ let h='';
+ if(b.step===0)h=`<div class="ohero"><canvas id="heroc" width="64" height="36"></canvas><div class="babies">${ONBEGGS.map(g=>`<img src="${crURL(g,{mood:'happy',stage:0})}" alt="">`).join('')}</div></div>
+  <div><p class="brand2">Moonling</p><p class="tagline">Track your period, and raise a tiny friend that lives by your cycle.</p></div>
+  <div class="feats">
+   <div class="feat"><div class="fi" style="background:#ff6f9a33">${ic('cal')}</div><div><b>Know where you are in your cycle</b><span>Log periods, symptoms and moods. See when your next period is likely and spot your patterns.</span></div></div>
+   <div class="feat"><div class="fi" style="background:#f5c86633">${ic('honey')}</div><div><b>A moonling that follows your rhythm</b><span>It gathers and builds when you have energy, and grows up with each cycle.</span></div></div>
+   <div class="feat"><div class="fi" style="background:#b89cf033">${ic('tea')}</div><div><b>Cozy care on hard days</b><span>On period days it needs looking after too, so you both slow down together.</span></div></div>
+  </div>
+  <button class="btn big" data-act="onb" data-v="next">Get started</button>
+  <p class="fine" style="text-align:center">Private: everything stays on this device. Not a medical device or birth control.<br><button class="linkb" data-act="onb" data-v="sample">Just look around with sample data</button></p>`;
+ if(b.step===1)h=`${dots}<h2>What fits you best?</h2><p class="hint">This changes what Moonling predicts and shows. You can change it later in the Cycle tab.</p>
+  <div style="display:grid;gap:8px">${Object.entries(MODES).map(([k,m])=>`<button class="opt" data-act="omode" data-v="${k}" aria-pressed="${b.mode===k}"><b>${m.n}</b><span>${m.d}</span></button>`).join('')}</div>${nav('next','Next',!b.mode)}`;
+ if(b.step===2)h=`${dots}<h2>${b.mode==='bc'?'When did your last bleed start?':'When did your last period start?'}</h2><p class="hint">A rough date is fine. You can fix it later with Edit period dates.</p>
+  <input type="date" id="olast" max="${TODAY}" value="${b.last||''}" aria-label="Start date" ${b.none?'disabled':''}>
+  <button class="opt" data-act="onone" aria-pressed="${!!b.none}"><b>${b.mode==='bc'?'I don\'t bleed on my birth control':'I don\'t remember, or I haven\'t had one in a while'}</b><span>Your moonling will follow a gentle 4-week rhythm until you log a period.</span></button>${nav('next','Next',!b.last&&!b.none)}`;
+ if(b.step===3)h=`${dots}<h2>What's usual for you?</h2><p class="hint">Your best guess. Moonling learns from your own dates as you log them.</p>
+  <div class="row" style="justify-content:space-between"><span>Period length (days)</span><span class="stepper"><button class="nb" data-act="ostep" data-v="P:-1" aria-label="Shorter">−</button><b>${b.P}</b><button class="nb" data-act="ostep" data-v="P:1" aria-label="Longer">+</button></span></div>
+  <div class="row" style="justify-content:space-between"><span>Cycle length (days)</span><span class="stepper"><button class="nb" data-act="ostep" data-v="L:-1" aria-label="Shorter">−</button><b>${b.L}</b><button class="nb" data-act="ostep" data-v="L:1" aria-label="Longer">+</button></span></div>
+  <p class="fine">A cycle is from the first day of one period to the first day of the next. 21 to 35 days is common. Not sure? Leave it at 28.</p>${nav('next')}`;
+ if(b.step===4)h=`${dots}<h2>An egg is waiting for you</h2><p>${b.mode==='preg'?'While tracking is paused, your moonling still keeps you company. Ask for a cozy day whenever you need looking after.':'Your moonling follows your cycle. It gathers when you feel good, and needs cozy care during your period.'}</p>
+  <div class="eggs"><img src="${crURL(ONBEGGS[0],{mood:'happy',stage:0})}" alt=""></div>${nav('finish','Meet my moonling')}`;
+ o.innerHTML=`<div class="onb">${h}</div>`;drawHero()}
+function drawHero(){const c=$('#heroc');if(!c)return;const x=c.getContext('2d'),W=64,H=36;
+ const sky=['#1b1035','#21123d','#2a1647','#341a4f','#3f1f57'];for(let y=0;y<H;y++){x.fillStyle=sky[Math.min(4,y>>3)];x.fillRect(0,y,W,1)}
+ [[4,3],[11,8],[19,2],[27,6],[36,3],[41,10],[55,4],[60,9],[8,14],[23,12],[47,6],[33,14],[58,15],[15,5]].forEach(([a,b],k)=>{x.fillStyle=k%3?'#c9b6f7':'#fff4c2';x.fillRect(a,b,1,1)});
+ [[30,9],[50,12]].forEach(([a,b])=>{x.fillStyle='#fff4c2';x.fillRect(a-1,b,3,1);x.fillRect(a,b-1,1,3)});
+ for(let yy=-6;yy<=6;yy++)for(let xx=-6;xx<=6;xx++){const d=xx*xx+yy*yy;if(d<=38){x.fillStyle=(xx+2)*(xx+2)+(yy+1)*(yy+1)<=30&&d>14?'#ffe9a8':'#fff6cf';if((xx-3)*(xx-3)+(yy+3)*(yy+3)<=26)x.fillStyle='#fff6cf';x.fillRect(51+xx,10+yy,1,1)}}
+ x.fillStyle='#f3d98a';[[49,9],[53,12],[50,13]].forEach(([a,b])=>x.fillRect(a,b,1,1));
+ for(let X=0;X<W;X++){const h=27+Math.round(2*Math.sin(X/7)+Math.sin(X/3));x.fillStyle='#2f5a46';x.fillRect(X,h,1,H-h);x.fillStyle='#3e7656';x.fillRect(X,h,1,1)}
+ x.fillStyle='#ff8fa8';[[6,29],[17,31],[44,30],[58,29]].forEach(([a,b])=>x.fillRect(a,b,1,1));x.fillStyle='#fff3e6';[[11,30],[39,31],[52,31]].forEach(([a,b])=>x.fillRect(a,b,1,1))}
+const TIPS=[
+ {id:'pet',v:'home',sel:'#scene',t:n=>`This is ${n}. Tap to pet them. Use the room buttons below to visit the rest of the house.`},
+ {id:'care',v:'home',sel:'#quick',t:n=>`What ${n} can do changes with your cycle: gathering on good days, cozy care on period days.`},
+ {id:'trk',v:'home',sel:'#trk',t:()=>`Your cycle at a glance. Tap here when your period starts, or fix past dates.`},
+ {id:'log',v:'home',sel:'#logc',t:n=>`Log how you feel. Just tap what fits, skip the rest. ${n} reacts to it.`},
+ {id:'tabs',v:'home',sel:'#tabs',t:()=>`That's all you need. The other tabs are there whenever you're curious.`},
+ {id:'cycle',v:'cycle',sel:'#cyclec .card',t:()=>`Your history and patterns build up here. There's also a summary you can show a doctor.`},
+ {id:'ward',v:'wardrobe',sel:'#wardc .card',t:n=>`Dress ${n} up, decorate, and see how they grow.`},
+ {id:'friends',v:'friends',sel:'#friendc .card',t:()=>`Visit friends' moonlings and send gifts. Your cycle stays private unless you choose to share it.`}];
+function curTip(){if(!S.creature||ONB||DECO||PSET||ACTV||ASK||!S.tips||S.tips.all)return null;return TIPS.find(t=>t.v===VIEW&&!S.tips[t.id])||null}
+let coachFor=null;
+function renderCoach(){const t=curTip(),sp=$('#coachS'),bx=$('#coachB'),el=t&&document.querySelector(t.sel);
+ if(!t||!el||!el.offsetHeight){sp.hidden=bx.hidden=true;coachFor=null;return}
+ const home=TIPS.filter(x=>x.v==='home'),k=home.indexOf(t);
+ bx.innerHTML=`<p>${esc(t.t(NAME()))}</p><div class="cr">${k>=0?`<span class="cn">${k+1} of ${home.length}</span>`:'<span class="cn"></span>'}<button class="skip" data-act="tipskip">Skip tips</button><button class="btn" data-act="tipok">${k===home.length-1||k<0?'Got it':'Next'}</button></div>`;
+ sp.hidden=bx.hidden=false;
+ const place=()=>{const r=el.getBoundingClientRect(),sy=scrollY,pad=6,fixed=getComputedStyle(el).position==='fixed'||el.id==='tabs';
+  const top=r.top+(fixed?0:sy)-pad,h=Math.min(r.height+pad*2,innerHeight*.55);
+  sp.style.position=bx.style.position=fixed?'fixed':'absolute';
+  Object.assign(sp.style,{left:(r.left-pad)+'px',top:top+'px',width:(r.width+pad*2)+'px',height:h+'px'});
+  const bh=bx.offsetHeight,vt=r.top-pad,fitsBelow=vt+h+12+bh<innerHeight-70,fitsAbove=vt-bh-12>8;
+  bx.style.bottom='';bx.style.top=(fitsBelow||!fitsAbove?top+h+12:top-bh-12)+'px'};
+ if(coachFor!==t.id){coachFor=t.id;const r=el.getBoundingClientRect();if(el.id!=='tabs'&&(r.top<70||r.top+Math.min(r.height,innerHeight*.5)>innerHeight-200))scrollTo({top:Math.max(0,scrollY+r.top-90),behavior:'auto'})}
+ place();requestAnimationFrame(place)}
+addEventListener('resize',()=>coachFor&&renderCoach());
+function finishOnb(){const b=ONB,st=norm(blank());st.mode=b.mode||'regular';st.anchor=TODAY;st.usualP=b.P;st.usualL=b.L;if(b.last&&!b.none&&b.mode!=='preg')st.starts=[b.last];S=st;ONB=null;setV(TODAY);here='bedroom';save()}
+function pdays(){const set=new Set(),st=sorted();st.forEach((s0,k)=>{const last=k===st.length-1,n=S.lens[s0]||(last?Math.min(plen(s0),diff(TODAY,s0)+1):plen(s0));for(let j=0;j<n;j++){const d=add(s0,j);if(d<=TODAY)set.add(d)}});return set}
+function savePdays(set){const days=[...set].sort(),runs=[];
+ days.forEach(d=>{const r=runs[runs.length-1];if(r&&diff(d,r[1])<=2)r[1]=d;else runs.push([d,d])});
+ const old=S.lens;S.starts=runs.map(r=>r[0]);S.lens={};
+ runs.forEach(([a,b])=>{if(b<TODAY||old[a])S.lens[a]=diff(b,a)+1})}
+function recap(i,n){if(i.rhythm||i.ph!=='foll'||i.day>i.P+3)return'';let care=0,self=0,gift=0,cozy=0;
+ for(let k=0;k<i.P;k++){const d=add(i.last,k);care+=(S.care[d]||[]).length+(S.petted[d]?1:0)+(S.soaked[d]?1:0);self+=(S.self[d]||[]).length;gift+=S.gifts[d]?1:0;if(hearts(d)>=3)cozy++}
+ return`<div class="recap"><p class="px" style="font-size:20px">Period recap</p><p>${n} looked after you for ${i.P} days: ${care} care moment${care===1?'':'s'}, ${self} self-care check-in${self===1?'':'s'}, ${gift} gift${gift===1?'':'s'} opened${cozy?`, and ${cozy} fully cozy day${cozy===1?'':'s'}`:''}.</p><p class="hint">However it went, you got through it. ${n} is ready to gather again.</p></div>`}
+function render(){
+ if(!places().includes(here))here='bedroom';
+ if(DECO&&(!ROOMS.includes(here)||locked(here)||!S.creature))DECO=false;
+ if(ACTV&&(!S.creature||info(V).ph!=='period'))ACTV=null;
+ if(!DECO)SEL=null;
+ const i=info(V),l=log(V),n=esc(NAME()),meta=PH[i.ph],pls=places();
+ $('#scene').classList.toggle('deco',DECO);
+ $('#pnav').hidden=!S.creature;
+ $('#pnav').innerHTML=pls.map(p=>`<button data-act="to" data-v="${p}" aria-current="${p===here}" class="${locked(p)?'lockd':''}">${ic(ROOMS.includes(p)?'house':p)}${PLACE[p].n}${locked(p)?' · build':''}</button>`).join('');
+ $('#vday').textContent=(V===TODAY?'Today · ':'')+fmt(V);
+ $('#tag').innerHTML=`${n} <small>· ${PLACE[here].n}${locked(here)?' · not built':DECO?' · decorating':''}</small>`;
+ $('#dots').innerHTML=pls.length>1?pls.map(p=>`<i class="${p===here?'on':''}"></i>`).join(''):'';
+ $('#arrL').hidden=$('#arrR').hidden=pls.length<2||!S.creature||DECO;
+ {const n=NAME(),f=invited(here),lines={period:hearts(V)>=3?`${n} feels cared for. Thank you for looking after both of you.`:i.cozy?`${n} is in cozy mode with you today. Tap to pet, or make some tea.`:`${n} feels unwell and wants to rest. Tap to pet, or try some tea.`,
+  foll:`${n} has energy again and wants to build something.`,ovul:`${n} is full of energy. A perfect day to gather!`,
+  lut:i.day>i.L-4?`${n} is a bit grumpy and slowing down. Time to stock the den.`:`${n} is getting the den ready for next period.`,
+  late:`${n} is waiting with the blankets ready. Periods are often a little late.`,none:`Log your period so ${n} can follow your cycle.`};
+  const sv=S.found[V]&&SOUV.find(x=>x.k===S.found[V]);
+  $('#bubble').textContent=!S.creature?'Tap the egg to meet your moonling.':f?`${f.name}'s moonling came along. ${n} is so happy!`:sv?`${n} ${sv.t}! It's in your souvenir book.`:lines[i.ph]}
+ $('#placec').innerHTML=placePanel(i);$('#placec').hidden=!S.creature;
+ {let q='';
+  if(S.creature&&i.ph==='period'){const hc=hearts(V),done=S.care[V]||[],gd=S.gifts[V];
+   q=`<div class="qh"><span>Comfort</span><span aria-label="Comfort ${hc} of 3">${[0,1,2].map(k=>`<img src="${icURL('heart',k<hc?{}:{r:'#d9c3d0'})}" alt="">`).join('')}</span></div>
+   ${ASK?(()=>{const c=CARE[ASK];return`<div class="ask"><p><b>${c.n} for ${n}</b></p><p>${ASK==='cuddle'?'<span class="breath" aria-hidden="true"></span>':''}${c.q.replace('{n}',n)}</p><div class="row"><button class="btn sm" data-act="careDo" data-v="${ASK}:y">${c.y}</button>${c.w?`<button class="btn sm" data-act="careDo" data-v="${ASK}:w">${c.w}</button>`:''}<button class="btn sm alt" data-act="careDo" data-v="${ASK}:s">Skip</button></div></div>`})():
+   `<div class="qr">${Object.entries(CARE).map(([k,c])=>`<button class="btn ${k==='cuddle'?'alt':''}" data-act="care" data-v="${k}" ${done.includes(k)||!afford(c.cost)?'disabled':''}>${ic(c.ic)}${c.n}<small>${done.includes(k)?'done':costTxt(c.cost)}</small></button>`).join('')}<button class="btn alt" data-act="gift" ${gd?'disabled':''}>${ic('gift')}Gift<small>${gd?'opened':'open'}</small></button></div>
+   <div class="qh"><span>Cozy time · ${i.cozy?'for your cozy day':'only during your period'}</span></div>
+   <div class="qr">${[['stars','Stargaze','star'],['knit','Knit','wool'],['fort','Blanket fort','house']].map(([k,t,icn])=>`<button class="btn ${ACTV===k?'':'alt'}" data-act="cozy" data-v="${k}">${icn==='star'?`<img class="ic" src="${icURL('poster')}" alt="">`:ic(icn)}${t}<small>${did(V,k)?'done today':'open'}</small></button>`).join('')}</div>`}`}
+  else if(S.creature&&i.ph!=='none'){const y=gatherYield(i);
+   q=`<div class="qr"><button class="btn" data-act="gather" ${S.gathered[V]?'disabled':''}>${ic('berries')}${S.gathered[V]?'Back from gathering':'Send '+n+' to gather'}<small>${costTxt(y)}</small></button></div>`}
+  if(DECO)q='';$('#quick').innerHTML=q;$('#quick').hidden=!q}
+ /* tracker */
+ let h,sub;
+ const md=S.mode,ovn=md==='bc'?'Mid-cycle':'Ovulation';
+ if(i.cozy){h='Cozy day';sub=`You asked for a cozy day. ${n} will look after you today.`}
+ else if(i.ph==='none'){h='Log your first period';sub='Tap the button on the day it started.'}
+ else if(i.rhythm){h=md==='preg'?'Pregnancy pause':PH[i.ph].mode;sub=md==='preg'?`Cycle tracking is paused. ${n} follows a gentle 4-week rhythm and keeps you company. Ask for a cozy day whenever you need one.`:`No period logged yet, so ${n} follows a gentle 4-week rhythm. Log a period when it comes, or ask for a cozy day whenever you need one.`}
+ else{h=`Day ${i.day} · ${md==='bc'&&i.ph!=='period'?PH[i.ph==='late'?'lut':i.ph].mode:i.ph==='ovul'?ovn+' window':meta.name}`;
+  if(i.ph==='period'){const r=i.P-i.day;sub=(r>0?`About ${r} more day${r>1?'s':''} of period`:'Last expected day of period')+` · next period likely ${pwin(i)}`}
+  else if(i.until>0)sub=`Next period in about ${i.until} day${i.until>1?'s':''} · likely ${pwin(i)}`+(loose()?' · a rough guide':'');
+  else if(loose())sub=`Your period could come any day now. ${md==='peri'?'In perimenopause':'With an irregular cycle'}, there's no such thing as late here. Log it when it starts.`;
+  else if(i.until===0)sub='Period expected today';
+  else sub=`Period is ${-i.until} day${i.until<-1?'s':''} late. Log it when it starts.`+(i.until<-7?' See the Cycle tab for more.':'')}
+ let bar='';
+ if(i.ph!=='none'&&!i.rhythm){const L=i.L,seg=[['period',i.P],['foll',Math.max(0,i.ov-4-i.P)],['ovul',5],['lut',Math.max(0,L-i.ov-1)]];
+  bar=`<div class="cbar" role="img" aria-label="Cycle day ${Math.min(i.day,L)} of ${L}">${seg.map(([k,w])=>`<i style="flex:${w};background:${PH[k].col}"></i>`).join('')}<span class="mk" style="left:${(Math.min(i.day,L)-.5)/L*100}%"></span></div>`}
+ const cur=i.ph==='late'?'lut':i.ph;
+ const phs=i.rhythm||i.ph==='none'?'':['period','foll','ovul','lut'].map(k=>`<div class="${k===cur&&!i.cozy?'on':''}"><b><s style="background:${PH[k].col}"></s>${k==='ovul'?ovn:PH[k].name}</b>${PH[k].mode}</div>`).join('');
+ let btns;
+ if(md==='preg')btns='';
+ else if(S.starts.includes(V))btns=`<button class="btn alt" data-act="unstart">Undo period start</button>`;
+ else if(i.ph==='period'&&i.day>1)btns=`<button class="btn" data-act="ended">My period ended ${V===TODAY?'today':'this day'}</button>`;
+ else btns=`<button class="btn" data-act="start">${V===TODAY?'My period started today':'Period started this day'}</button>`;
+ const real=i.ph==='period'&&!i.cozy,pill=md==='bc'?`<button class="btn ${(l.took||[]).includes('pill')?'':'alt'}" data-act="took" data-v="pill">${(l.took||[]).includes('pill')?'Pill taken ✓':'I took my pill'}</button>`:'';
+ $('#trk').innerHTML=`<p class="lab">${md==='preg'?'Tracking paused':'Cycle · '+(i.ph==='none'||i.rhythm?'not started':'average '+i.L+' days')} <span class="modetag">${MODES[md].tag}</span></p><h2>${h}</h2><p class="sub">${sub}</p>${bar}${phs?`<div class="phs">${phs}</div>`:''}
+  <div class="row">${btns}${pill}${real?'':`<button class="btn alt" data-act="cozyday">${S.cozy[V]?'Undo cozy day':'I need a cozy day'}</button>`}${md==='preg'?'':'<button class="btn alt" data-act="pedit">Edit period dates</button>'}</div>
+  <p class="fine">Predictions are estimates from your logged cycles, not medical advice or birth control. History and patterns are in the Cycle tab.</p>
+  <div class="row"><button class="btn alt sm" data-act="reset">${resetArm?'Tap again to erase everything':'Start over'}</button></div>`;
+ /* log */
+ const tips={cramps:'Cramps: a warm compress on your belly can help. '+n+' has a hot water bottle too.',tired:'Tired: rest counts as doing something today. '+n+' is napping with you.',low:'Low mood: be as gentle with yourself as you are with '+n+'.',cravings:'Cravings: a snack is fine. '+n+' is sharing one.',headache:'Headache: drink some water and dim the screen for a bit.',bloating:'Bloating: warm tea and loose clothes can help.',backache:'Back pain: a warm compress on your lower back can help.',breasts:'Tender breasts: a soft, supportive bra can feel better.',acne:'Acne: hormones shift through the cycle. Be gentle with your skin.',nausea:'Nausea: small sips of water and plain snacks can help.',flush:'Hot flashes: layers you can take off and a cool drink can help.',sweats:'Night sweats: a cooler room and light bedding can help.',sleepless:'Trouble sleeping: a calm wind-down routine can help. '+n+' will keep you company.'};
+ const one=(lab,k,opts)=>`<div><p class="hint">${lab}</p><div class="seg">${opts.map(([v,t])=>`<button class="chip" data-act="lset" data-v="${k}:${v}" aria-pressed="${l[k]===v}">${t}</button>`).join('')}</div></div>`;
+ const tl=[...l.sym.map(x=>tips[x]).filter(Boolean),l.mood==='sad'?'Feeling sad: be as gentle with yourself as you are with '+n+'.':'',l.mood==='anxious'?'Feeling anxious: try a few slow breaths. '+n+' will breathe with you.':'',l.sleep==='poor'?'Poor sleep: an early night tonight, if you can. '+n+' will be in bed already.':''].filter(Boolean);
+ $('#logc').innerHTML=`<h3>How are you feeling?</h3><p class="hint">${V===TODAY?'Today':fmt(V)} · your moonling reacts to what you log</p>
+  ${one('Flow','flow',['none','spotting','light','medium','heavy'].map(f=>[f,cap(f)]))}
+  ${S.track.mood?one('Mood','mood',Object.entries(MOODS)):''}
+  <div><p class="hint">Symptoms</p><div class="seg">${symList().map(k=>`<button class="chip" data-act="sym" data-v="${k}" aria-pressed="${l.sym.includes(k)}">${SYM[k]}</button>`).join('')}</div></div>
+  ${S.track.energy?one('Energy','energy',[['low','Low'],['medium','Okay'],['high','High']]):''}
+  ${S.track.sleep?one('Sleep','sleep',[['poor','Poor'],['okay','Okay'],['good','Good']]):''}
+  ${S.track.took?`<div><p class="hint">Medicine</p><div class="seg">${Object.entries(TOOK).map(([k,t])=>`<button class="chip" data-act="took" data-v="${k}" aria-pressed="${(l.took||[]).includes(k)}">${t}</button>`).join('')}</div></div>`:''}
+  ${S.track.note?`<div><label class="hint" for="note">Notes</label><textarea id="note" placeholder="Anything else about today">${esc(l.note||'')}</textarea></div>`:''}
+  ${tl.length?`<div class="tip">${tl.join('<br>')}</div>`:''}
+  <div><button class="btn sm alt" data-act="tedit">${TEDIT?'Done choosing':'Choose what to track'}</button></div>
+  ${TEDIT?`<div class="seg">${Object.entries(TRACK).map(([k,t])=>`<label class="sw"><input type="checkbox" data-k="${k}" ${S.track[k]?'checked':''}> ${t}</label>`).join('')}</div>`:''}`;
+ /* care / work */
+ const resRow=`<div class="res">${['berries','wool','honey','fruit','petals'].map(k=>`<span title="${k}">${ic(k==='fruit'?'apple':k,k)}${S.res[k]}</span>`).join('')}</div><p class="hint">Berries, wool, honey, fruit and kindness petals</p>`;
+ let cc;
+ if(!S.creature)cc=`<h3>Your moonling</h3><p class="hint">Hatch the egg first.</p>`;
+ else if(i.ph==='period'){
+  const hc=hearts(V),done=S.care[V]||[],gd=S.gifts[V];
+  cc=`<h3>Cozy mode</h3><p class="hint">${n} can't work during your period. Use what it gathered last cycle to look after it.</p>${resRow}
+   <div class="hearts" aria-label="Comfort ${hc} of 3">${[0,1,2].map(k=>`<img src="${icURL('heart',k<hc?{}:{r:'#d9c3d0'})}" alt="">`).join('')}</div>
+   <p class="hint">Use the buttons under the picture to care for ${n}. Each one checks in on you too. Petting and a soak at the hot spring add comfort.</p>
+   ${(S.self[V]||[]).length?`<p class="done">You looked after yourself ${(S.self[V]||[]).length} time${(S.self[V]||[]).length>1?'s':''} today</p>`:''}
+   ${!afford({honey:1})&&!afford({wool:1})&&!afford({berries:2})?`<p class="tip">The pantry is empty. That's fine: cuddles are free, and friends can send care packages.</p>`:''}
+   <div class="row"><button class="btn alt" data-act="gift" ${gd?'disabled':''}>${ic('gift')}${gd?'Gift opened':'Open today\'s gift'}</button>${i.day===i.P&&!gd?'<span class="done">Last day: bonus gift</span>':''}</div>
+   ${visitDay(i)?`<div class="visit"><img src="${crURL(FR[1].g,{mood:'happy'})}" alt=""><div><b>Juno's moonling came to visit</b><p class="hint">It brought a blanket for ${n}.</p>${S.thanked[V]?'<p class="done">You said thank you</p>':'<button class="btn sm" data-act="thank">Say thank you</button>'}</div></div>`:''}`;
+ }else if(i.ph==='none')cc=`<h3>Waiting</h3><p class="hint">Log a period start and ${n} will begin following your cycle.</p>${resRow}`;
+ else{
+  const y=gatherYield(i),ready=Math.round(Object.entries(NEED).reduce((a,[k,v])=>a+Math.min(1,S.res[k]/v),0)/Object.keys(NEED).length*100);
+  cc=`${recap(i,n)}<h3>${PH[i.ph].mode}</h3><p class="hint">${i.ph==='ovul'?n+' has the most energy now and gathers the most.':i.ph==='foll'?n+' is feeling better. Gather a little and build something.':n+' is stocking up for your next period.'}</p>${resRow}
+   <div class="row"><button class="btn" data-act="gather" ${S.gathered[V]?'disabled':''}>${ic('berries')}${S.gathered[V]?'Back from gathering':'Send '+n+' to gather'}</button><span class="hint">Brings ${costTxt(y)}</span></div>
+   <div><p class="hint">Pantry ready for next period · ${ready}%</p><div class="meter"><i style="width:${ready}%"></i></div></div>`}
+ $('#carec').innerHTML=cc;
+ /* calendar */
+ const first=pd(CM),startDow=(first.getDay()+6)%7,days=[];
+ for(let k=-startDow;k<42-startDow;k++){const d=new Date(first);d.setDate(1+k);days.push(ds(d))}
+ const st=sorted(),perSet=new Set(),pred=new Set(),ovs=new Set(),L=cyc();
+ const noOv=S.mode==='bc'||S.mode==='preg';
+ st.forEach(s=>{for(let k=0;k<plen(s);k++)perSet.add(add(s,k));if(!noOv)for(let k=L-17;k<=L-13;k++)ovs.add(add(s,k))});
+ if(st.length&&S.mode!=='preg'){const last=st[st.length-1];for(let c=1;c<=3;c++){const s=add(last,c*L);for(let k=0;k<plen(last);k++)pred.add(add(s,k));if(!noOv)for(let k=L-17;k<=L-13;k++)ovs.add(add(s,k))}}
+ const mon=CM.slice(0,7),trim=days[35].slice(0,7)!==mon?days.slice(0,35):days;
+ const ed=!!PSET,pavg=stats().pavg;
+ $('#calc').innerHTML=`${ed?`<div class="edith"><p class="px" style="font-size:20px">Edit period dates</p><p class="hint">Tap the days you had your period. Tap a first day and your usual ${pavg} days fill in; tap any day to remove it.</p><div class="row"><button class="btn" data-act="psave">Save</button><button class="btn alt" data-act="pcancel">Cancel</button></div></div>`:''}<div class="calh"><button class="nb" data-act="cm" data-v="-1" aria-label="Previous month">‹</button><h3>${first.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</h3><button class="nb" data-act="cm" data-v="1" aria-label="Next month">›</button></div>
+  <div class="cal">${['M','T','W','T','F','S','S'].map(w=>`<span class="w">${w}</span>`).join('')}${trim.map(d=>ed?`<button data-act="pday" data-v="${d}" class="pe ${PSET.has(d)?'on':''} ${d.slice(0,7)!==mon?'o':''} ${d===TODAY?'tod':''}" aria-pressed="${PSET.has(d)}" aria-label="${fmt(d,{weekday:'long',day:'numeric',month:'long'})}, period day" ${d>TODAY?'disabled':''}>${pd(d).getDate()}</button>`:`<button data-act="day" data-v="${d}" class="${[d.slice(0,7)!==mon?'o':'',perSet.has(d)?'per':pred.has(d)?'pred':'',ovs.has(d)&&!perSet.has(d)?'ovu':'',d===TODAY?'tod':'',d===V?'sel':''].join(' ')}" aria-label="${fmt(d,{weekday:'long',day:'numeric',month:'long'})}">${pd(d).getDate()}</button>`).join('')}</div>
+  <div class="key" ${ed?'hidden':''}><span><s style="background:var(--per)"></s>Period</span><span><s style="border:2px dashed var(--per)"></s>Predicted</span><span><s style="background:var(--ovu)"></s>Ovulation window</span></div>
+  ${ed?'':'<div class="row"><button class="btn alt" data-act="pedit">Edit period dates</button></div>'}`;
+ /* buildings */
+ const canBuild=S.creature&&i.ph!=='period'&&i.ph!=='none';
+ $('#homec').innerHTML=`<h3>Buildings</h3><p class="hint">${canBuild?'Build with what '+n+' gathered, then visit with the arrows on the picture.':n+' can only build when it feels well. You can still visit what you built.'}</p>
+  <div class="bld">${Object.entries(BUILD).map(([k,b])=>{const has=S.built.includes(k);return`<div><img src="${icURL(k)}" alt=""><div><b>${b.n}</b><span>${b.perk}</span></div>${has?`<button class="btn sm alt" data-act="visit" data-v="${k}">Visit</button>`:`<button class="btn sm" data-act="build" data-v="${k}" ${canBuild&&afford(b.cost)?'':'disabled'}>${costTxt(b.cost)}</button>`}</div>`}).join('')}</div>`;
+ renderCycle(n);renderWardrobe(n);renderFriends(n);renderTabs();renderOnb();setTimeout(renderCoach,0);
+ $('#hatch').hidden=!!S.creature;if(!S.creature)drawEgg();
+ draw();
+}
+
+/* ---------- tabs ---------- */
+const VIEWS={home:'Home',cycle:'Cycle',wardrobe:'Wardrobe',friends:'Friends'};
+let ASK=null,TEDIT=false,SUM=false,ACTV=null,SKY=0,PSET=null,ONB=null;
+let VIEW='home',FV=null;
+const describe=g=>`A ${g.fx?FXN[g.fx]+' ':''}${SHAPEN[g.shape||0]} ${PALN[g.pal]} moonling with ${EARN[g.ears]} and ${PATN[g.pat]}.`;
+const rarTag=g=>`<span class="rarity r${rar(g)}">${RARN[rar(g)]}</span>`;
+function renderTabs(){
+ const icon={home:icURL('house'),cycle:icURL('cal'),wardrobe:S.creature?crURL(S.creature.g,{mood:'happy',outfit:S.wear,stage:stage()}):icURL('gift'),friends:icURL('heart')},nb=S.creature?inbox().length:0;
+ $('#tabs').innerHTML=Object.entries(VIEWS).map(([k,t])=>`<a href="#${k}" ${k===VIEW?'aria-current="page"':''}><img src="${icon[k]}" alt=""><span>${t}${k==='friends'&&nb?`<span class="badge" aria-label="${nb} new">${nb}</span>`:''}</span></a>`).join('');
+ Object.keys(VIEWS).forEach(k=>$('#v-'+k).hidden=k!==VIEW);
+}
+function setView(){const h=location.hash.slice(1);VIEW=VIEWS[h]?h:'home';render();window.scrollTo(0,0)}
+function renderWardrobe(n){
+ if(!S.creature){$('#wardc').innerHTML=`<div class="card"><h3>Wardrobe</h3><p class="hint">Hatch your egg on the Home tab first.</p></div>`;return}
+ const g=S.creature.g;
+ const sg=stage(),left=sg===0?1:3-sorted().filter(x=>x>S.creature.born&&x<=V).length;
+ $('#wardc').innerHTML=`<div class="card big"><img class="r${rar(g)}" src="${crURL(g,{mood:'happy',outfit:S.wear,stage:sg})}" alt="${n} wearing ${S.wear?OUTFITS[S.wear].name:'nothing extra'}"><div style="display:grid;gap:8px"><h2 style="font-size:clamp(32px,5vw,44px)">${n}</h2><p>${rarTag(g)}</p><p class="hint">${describe(g)} ${rar(g)===2?'About 1 in 33 eggs.':rar(g)===1?'About 1 in 8 eggs.':''}</p><p><b>${STAGE[sg]}</b> · ${sg===2?'gathers extra honey now':sg===0?'grows up when your next period starts':`grown up after ${left} more cycle${left===1?'':'s'}`}</p><p>${S.wear?'Wearing the '+OUTFITS[S.wear].name.toLowerCase():'No outfit on'}</p>
+   <div class="res" style="font-size:18px"><span>${ic('petals','petals')}${S.res.petals} kindness petals</span></div></div></div>
+  <div class="card"><h3>Outfits</h3><p class="hint">Tap one to put it on, tap again to take it off. Outfits come from period gifts and the tea house.</p>
+   <div class="ward">${OUTIDS.map(k=>{const own=S.outfits.includes(k);return`<button data-act="wear" data-v="${k}" aria-pressed="${S.wear===k}" ${own?'':'disabled'}><img src="${own?crURL(g,{mood:'happy',outfit:k}):icURL('gift',{r:'#6d5a70',w:'#8a7a8e'})}" alt="">${own?OUTFITS[k].name:SHOP[k]?'Tea house':KNIT[k]?'Knit it':'Period gift'}</button>`}).join('')}</div></div>
+  <div class="card"><h3>Decorations</h3><p class="hint">Place your things in any room and drag them where you like.</p>
+   <div class="ward">${DECOR.map(k=>{const own=S.decor.includes(k),d=own&&dp(k);return`<div class="${own?'':'lock'}"><img src="${icURL(k)}" alt="">${SHOP[k].n}<span class="hint">${own?(d.r?'In the '+PLACE[d.r].n.toLowerCase():'Put away'):SHOP[k].cost+' petals'}</span></div>`}).join('')}</div>
+   <div class="row"><button class="btn" data-act="decoGo" ${S.decor.length?'':'disabled'}>${ic('house')}Decorate the house</button></div>
+   ${S.built.includes('tea_house')?'<div class="row"><button class="btn" data-act="toTea">Shop at the tea house</button></div>':'<p class="hint">Build the tea house to buy outfits and decorations.</p>'}</div>
+  <div class="card"><h3>Growing up</h3><p class="hint">Moonlings grow with your cycle, not with how often you play. Missing days never makes them shrink or get sick.</p>
+   <div class="grow">${[0,1,2].map(k=>`<div class="${k===sg?'on':k>sg?'fut':''}"><img src="${crURL(g,{mood:'happy',stage:k})}" alt="${n} as a ${STAGE[k].toLowerCase()}"><b>${STAGE[k]}</b><span class="hint">${GROWT[k]}</span>${k===sg?'<span class="done">Now</span>':''}</div>`).join('<i aria-hidden="true">›</i>')}</div>
+   <p>${growNext()}</p></div>
+  <div class="card"><h3>Star book</h3><p class="hint">Constellations you found while stargazing during your period. ${S.starbook.length} of ${CONST.length} found.</p>
+   <div class="ward stb">${CONST.map(c=>{const h=S.starbook.includes(c.n);return`<div class="${h?'':'lock'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${h?`<polyline points="${c.p.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#ffd23f" stroke-width="2" vector-effect="non-scaling-stroke"/>`:''}${c.p.map(([x,y])=>`<rect x="${x-2}" y="${y-3}" width="4" height="6" fill="${h?'#fff':'#5e548f'}"/>`).join('')}</svg>${h?c.n:'Not found yet'}</div>`}).join('')}</div></div>
+  <div class="card"><h3>Souvenir book</h3><p class="hint">When ${n} feels well and goes gathering, it brings back something from its trip. ${S.souv.length} of ${SOUV.length} found.</p>
+   <div class="ward book">${SOUV.map(x=>{const h=S.souv.includes(x.k);return`<div class="${h?'':'lock'}"><img src="${icURL(x.k)}" alt="">${h?x.n:'Not found yet'}</div>`}).join('')}</div></div>`;
+}
+function summary(){const st=stats(),c=cycles().filter(x=>x.st<=V),pt=patterns();
+ return['Cycle summary from Moonling, '+fmt(TODAY,{day:'numeric',month:'long',year:'numeric'}),'',
+  'Average cycle: '+st.avg+' days'+(st.n>=2?' (range '+st.min+' to '+st.max+')':'')+', from '+st.n+' complete cycle'+(st.n===1?'':'s'),
+  'Average period: '+st.pavg+' days','',
+  'Period start dates:',...c.slice().reverse().map(x=>'  '+fmt(x.st,{day:'numeric',month:'short',year:'numeric'})+' · period '+x.p+' days'+(x.len?' · cycle '+x.len+' days':' · current')),'',
+  'Patterns:',...(pt.length?pt.map(p=>'  '+p.k+': '+p.t+' ('+p.n+' days logged)'):['  Not enough logs yet'])].join('\n')}
+function renderCycle(n){
+ const c=cycles().filter(x=>x.st<=V),st=stats(),i=info(V),pt=patterns(),nt=notes(),M=45;
+ $('#cyclec').innerHTML=`<h2 style="font-size:clamp(32px,5vw,44px)">Your cycle</h2>
+  <div class="card"><h3>At a glance</h3>
+   <div class="stat"><div><b>${st.avg}</b>average cycle</div><div><b>${st.n>=2?st.min+'–'+st.max:'–'}</b>shortest to longest</div><div><b>${st.pavg}</b>average period</div></div>
+   ${i.ph!=='none'?`<p>Next period likely <b>${pwin(i)}</b>. ${st.n<3?'Predictions get better after a few more cycles.':'Based on your last '+st.n+' cycles.'}</p>`:'<p class="hint">Log a period on the Home tab to start.</p>'}</div>
+  <div class="card"><h3>History</h3><p class="hint">Pink is your period, purple is the rest of the cycle.</p>
+   <div class="hist">${c.slice().reverse().map(x=>{const len=x.len||Math.max(i.day||1,x.p);return`<div><span>${fmt(x.st,{day:'numeric',month:'short'})}</span><div class="hb"><i style="width:${Math.min(x.p,len)/M*100}%;background:var(--per)"></i><i style="width:${Math.max(0,len-x.p)/M*100}%;background:#a77bd6"></i></div><b>${x.len?x.len+' days':'day '+(i.day||1)+' now'}</b></div>`}).join('')||'<p class="hint">No periods logged yet.</p>'}</div></div>
+  <div class="card"><h3>Patterns</h3><p class="hint">From what you log on the Home tab. Patterns show up after a symptom is logged at least twice.</p>
+   <div class="pat">${pt.length?pt.map(p=>`<div><b>${p.k}</b>: ${p.t} <span class="hint">· ${p.n} days logged</span></div>`).join(''):'<p class="hint">Not enough logs yet.</p>'}</div></div>
+  <div class="card"><h3>Things to know</h3>
+   <div class="pat">${nt.length?nt.map(t=>`<div>${t}</div>`).join(''):'<div>Nothing unusual in your logged cycles.</div>'}</div>
+   <p class="fine">Moonling isn't a medical device. If something worries you, talk to a doctor or nurse.</p></div>
+  <div class="card"><h3>Your setup</h3><p class="hint">Change this any time. Your logs stay the same.</p>
+   <div style="display:grid;gap:8px">${Object.entries(MODES).map(([k,m])=>`<button class="opt" data-act="setmode" data-v="${k}" aria-pressed="${S.mode===k}"><b>${m.n}</b><span>${m.d}</span></button>`).join('')}</div>
+   ${S.mode==='preg'?'':`<div class="row" style="justify-content:space-between"><span>Usual period length</span><span class="stepper"><button class="nb" data-act="usual" data-v="P:-1" aria-label="Shorter">−</button><b>${S.usualP||5}</b><button class="nb" data-act="usual" data-v="P:1" aria-label="Longer">+</button></span></div>
+   <div class="row" style="justify-content:space-between"><span>Usual cycle length</span><span class="stepper"><button class="nb" data-act="usual" data-v="L:-1" aria-label="Shorter">−</button><b>${S.usualL||28}</b><button class="nb" data-act="usual" data-v="L:1" aria-label="Longer">+</button></span></div>
+   <p class="fine">Used until you've logged a few cycles. After that, Moonling learns from your own dates.</p>`}</div>
+  <div class="card"><h3>Your data</h3><p class="hint">In this prototype, everything stays in this browser on this device. Nothing is sent anywhere.</p>
+   <div class="row"><button class="btn sm" data-act="sum">${SUM?'Hide summary':'Summary for a doctor'}</button><button class="btn sm alt" data-act="dl">Download my data</button></div>
+   ${SUM?`<pre class="sum" id="sumt">${esc(summary())}</pre><div class="row"><button class="btn sm alt" data-act="sumcopy">Copy summary</button></div>`:''}
+   <div class="row"><button class="btn sm alt" data-act="reset">${resetArm?'Tap again to delete everything':'Delete all my data'}</button></div></div>`;
+}
+const FPH={period:{n:'Period',col:'#e8467c'},foll:{n:'Follicular',col:'#ff9bbd'},ovul:{n:'Ovulation window',col:'#f2b33d'},lut:{n:'Luteal',col:'#a77bd6'}};
+const fmode={period:'Cozy mode',foll:'Building mode',ovul:'Gathering mode',lut:'Nesting mode'};
+function renderFriends(n){
+ const f=FV&&FR.find(x=>x.id===FV);
+ let house='';
+ if(f){const tea=(S.sent[V]||[]).includes(f.id),hug=(S.hug[V]||[]).includes(f.id);
+  const line=f.ph==='period'?(tea||hug?`${f.name}'s moonling perks up. Visits like this really help.`:`${f.name}'s moonling is resting under a blanket. Some company would help.`):`${f.name}'s moonling is happy to see ${n}!`;
+  house=`<div class="fhouse"><canvas id="fview" width="64" height="48" aria-label="${f.name}'s house"></canvas><div class="bubble">${line}</div>
+   <div class="quick"><div class="qr">
+    <button class="btn" data-act="send" data-v="${f.id}" ${tea||!S.creature||!afford({honey:1})?'disabled':''}>${ic('tea')}Bring tea<small>${tea?'done':'1 honey · +2 petals'}</small></button>
+    <button class="btn" data-act="fhug" data-v="${f.id}" ${hug||!S.creature?'disabled':''}>${ic('heart')}Cuddle<small>${hug?'done':'+1 petal'}</small></button>
+    <button class="btn alt" data-act="fback">${ic('house')}Go home<small>back to list</small></button></div></div></div>`}
+ const bar=fr=>{const segs=[['period',5],['foll',5],['ovul',5],['lut',13]];return`<div class="mini">${segs.map(([k,w])=>`<i style="flex:${w};background:${FPH[k].col}"></i>`).join('')}<b style="left:${(fr.day-.5)/28*100}%"></b></div>`};
+ const ib=inbox();
+ $('#friendc').innerHTML=`<h2 style="font-size:clamp(32px,5vw,44px)">Friends</h2>${house}
+  <div class="card"><h3>Gift box</h3><p class="hint">Friends' moonlings leave care packages, even when you're not online.</p>
+   ${ib.length?ib.map(g=>{const fr=FR.find(x=>x.id===g.f);return`<div class="gbox"><img src="${icURL('gift')}" alt=""><div><b>From ${fr.name}</b><p class="hint">"${g.m}" · ${costTxt(g.r)}</p></div><button class="btn sm" data-act="claim" data-v="${g.id}" ${S.creature?'':'disabled'}>Open</button></div>`}).join(''):'<p class="hint">Nothing new. Your friends will send something during your period.</p>'}
+   <div><p class="hint">Your wish list: ask friends for something you're low on</p><div class="seg">${['berries','wool','honey'].map(k=>`<button class="chip" data-act="wish" data-v="${k}" aria-pressed="${S.wish&&S.wish.k===k}">${ic(k)}${cap(k)}</button>`).join('')}</div>${S.wish?`<p class="hint" style="margin-top:6px">Your friends can see you wish for ${S.wish.k}. Usually someone sends it the next day.</p>`:''}</div></div>
+  <div class="card"><h3>Your circle</h3><p class="hint">Visit a friend's house to bring tea or a cuddle. Visits earn kindness petals for both of you. Sample friends.</p>
+   ${FR.map(fr=>`<div class="fcard"><img src="${crURL(fr.g,{mood:fr.ph==='period'?'sleepy':'happy',blanket:fr.ph==='period'})}" alt=""><div style="display:grid;gap:6px">
+    <div class="row" style="justify-content:space-between"><b>${fr.name} ${rar(fr.g)?rarTag(fr.g):''}</b><button class="btn sm ${FV===fr.id?'alt':''}" data-act="fvisit" data-v="${fr.id}">${FV===fr.id?'You\'re here':'Visit house'}</button></div>
+    ${fr.share?`<span class="hint">Day ${fr.day} · ${FPH[fr.ph].n} · ${fmode[fr.ph]}</span>${bar(fr)}`:`<span class="hint">${fmode[fr.ph]} · keeps their cycle private</span>`}
+    <div class="row"><button class="btn sm alt" data-act="vibe" data-v="${fr.id}" ${(S.vibes[V]||[]).includes(fr.id)||!S.creature?'disabled':''}>${ic('heart')}${(S.vibes[V]||[]).includes(fr.id)?'Vibes sent':'Good vibes'}</button>
+    <button class="btn sm alt" data-act="give" data-v="${fr.id}" ${(S.gave[V]||[]).includes(fr.id)||!S.creature||!afford({[fr.wish]:1})?'disabled':''}>${ic(fr.wish)}${(S.gave[V]||[]).includes(fr.id)?'Sent':'Send 1 '+fr.wish}</button></div>
+    <span class="hint">Wishes for ${fr.wish}</span></div></div>`).join('')}</div>
+  <div class="card"><h3>Your privacy</h3>
+   <label class="sw"><input type="checkbox" id="share" ${S.share?'checked':''}> Share my cycle day and phase with friends</label>
+   <p class="hint">${S.share?'Friends see your cycle day and phase, like the bars above. Never your symptoms or flow.':'Friends only see your moonling\'s mode, like Cozy mode. Never your dates or symptoms.'}</p>
+   <p class="hint">Mira, Juno and Sasha are sample friends to show how it works. Adding real friends is coming soon.</p></div>`;
+ drawFriend();
+}
+function drawFriend(){
+ const cv=$('#fview'),f=FV&&FR.find(x=>x.id===FV);if(!cv||!f)return;
+ const keep=ctx;ctx=cv.getContext('2d');const c=SC[f.ph],b=frame&&!REDUCE?1:0,tea=(S.sent[V]||[]).includes(f.id),hug=(S.hug[V]||[]).includes(f.id);
+ ctx.clearRect(0,0,64,48);wall(c.wall,c.dot);win(40,6,17,15,c);floor(c.fl,c.fl2);ell(31.5,43,15,3.6,c.rug,c.rug2);
+ if(f.decor.includes('plant'))plot(ctx,iconPx('plant'),1,26);if(f.decor.includes('lamp'))plot(ctx,iconPx('lamp'),56,26);
+ if(c.night)ell(31.5,42,18,5,'rgba(255,214,150,.12)')
+ drawCr(f.g,{mood:f.ph==='period'&&!tea&&!hug?'sleepy':'happy',blanket:f.ph==='period'},14,25+b);
+ if(S.creature)drawCr(S.creature.g,{mood:'happy',outfit:S.wear,stage:stage()},34,25+(1-b));
+ if(tea)plot(ctx,iconPx('tea'),4,37);
+ if(hug)[[1,0],[3,0],[0,1],[1,1],[2,1],[3,1],[4,1],[1,2],[2,2],[3,2],[2,3]].forEach(([a,d])=>rect(29+a,19-b+d,1,1,'#ff6f9a'));
+ ctx=keep}
+
+/* ---------- actions ---------- */
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
+function setV(d){V=d;CM=d.slice(0,8)+'01'}
+const ACT={
+ prev:()=>setV(add(V,-1)),next:()=>setV(add(V,1)),today:()=>setV(TODAY),day:v=>setV(v),
+ cm:v=>{const d=pd(CM);d.setMonth(d.getMonth()+Number(v));CM=ds(d)},
+ go:v=>{const p=places(),k=p.indexOf(here);here=p[(k+Number(v)+p.length)%p.length];SEL=null},
+ to:v=>{here=v;SEL=null},
+ deco:()=>{DECO=!DECO;SEL=null;if(DECO)toast('Drag things to move them')},
+ decoGo:()=>{if(!ROOMS.includes(here)||locked(here))here=dp(S.decor[0]).r||'bedroom';DECO=true;location.hash='home'},
+ stow:v=>{S.dpos[v]={...dp(v),r:null};SEL=null},
+ bring:v=>{S.dpos[v]={r:here,x:48,y:38};SEL=v;toast(SHOP[v].n+' is here. Drag it into place.')},
+ visit:v=>{here=v;$('.stage').scrollIntoView({behavior:REDUCE?'auto':'smooth',block:'start'})},
+ start:()=>{S.starts.push(V);toast(NAME()+' is getting cozy. Look after each other.')},
+ unstart:()=>{S.starts=S.starts.filter(s=>s!==V);delete S.lens[V]},
+ ended:()=>{const i=info(V);S.lens[i.last]=i.day;toast('Period logged as '+i.day+' days.')},
+ flow:v=>{S.logs[V]={...log(V),flow:v}},
+ lset:v=>{const[k,x]=v.split(':'),l=log(V);S.logs[V]={...l,[k]:l[k]===x&&k!=='flow'?undefined:x}},
+ took:v=>{const l=log(V),t=l.took||[];S.logs[V]={...l,took:t.includes(v)?t.filter(x=>x!==v):[...t,v]}},
+ tedit:()=>{TEDIT=!TEDIT},
+ sum:()=>{SUM=!SUM},
+ sumcopy:()=>{navigator.clipboard?.writeText(summary()).then(()=>toast('Summary copied'),()=>toast('Select the text to copy it'))},
+ dl:async()=>{const data=JSON.stringify(S,null,1),filename='moonling-data.json';
+  const d=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
+  if(d){try{await d.save({filename,data});toast('Your data is saved')}catch(e){toast('Download cancelled')}return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;document.body.appendChild(a);a.click();a.remove();toast('Downloading your data')}catch(e){toast('Downloads are blocked here')}},
+ careDo:v=>{const[k,a]=v.split(':'),c=CARE[k];ASK=null;if(!afford(c.cost))return;pay(c.cost);if(k!=='cuddle')here='bedroom';else petUntil=Date.now()+1600;S.care[V]=[...(S.care[V]||[]),k];
+  if(a!=='s'){S.self[V]=[...(S.self[V]||[]),k];gain({petals:1});toast('You looked after yourself too. +1 petal')}else toast(hearts(V)>=3?NAME()+' feels much better.':c.n+' done.')},
+ claim:v=>{const g=inbox().find(x=>x.id===v);if(!g)return;gain(g.r);S.claimed[v]=1;if(g.wish)S.wish=null;toast(FR.find(x=>x.id===g.f).name+' sent '+costTxt(g.r))},
+ wish:v=>{S.wish=S.wish&&S.wish.k===v?null:{k:v,d:V}},
+ vibe:v=>{S.vibes[V]=[...(S.vibes[V]||[]),v];gain({petals:1});toast('Good vibes sent to '+FR.find(f=>f.id===v).name+'. +1 petal')},
+ give:v=>{const fr=FR.find(f=>f.id===v);if(!afford({[fr.wish]:1}))return;pay({[fr.wish]:1});S.gave[V]=[...(S.gave[V]||[]),v];gain({petals:2});toast(fr.name+' got 1 '+fr.wish+'. +2 petals')},
+ sym:v=>{const l=log(V);S.logs[V]={...l,sym:l.sym.includes(v)?l.sym.filter(s=>s!==v):[...l.sym,v]}},
+ care:v=>{if(!afford(CARE[v].cost))return;ASK=v},
+ gift:()=>{const i=info(V),g=GIFTS[(i.day-1)%GIFTS.length];let msg;
+  if(g.o&&!S.outfits.includes(g.o)){S.outfits.push(g.o);msg='New outfit: '+OUTFITS[g.o].name}
+  else{const r=g.r||{petals:2};gain(r);msg='Gift: '+costTxt(r)}
+  if(i.day===i.P){gain({petals:3});msg+=' + 3 bonus petals'}S.gifts[V]=1;toast(msg)},
+ thank:()=>{gain({wool:1,petals:1});S.thanked[V]=1;toast('Juno got your thanks. +1 wool, +1 petal')},
+ gather:()=>{const y=gatherYield(info(V));gain(y);S.gathered[V]=1;const sv=SOUV.find(x=>!S.souv.includes(x.k));if(sv){S.souv.push(sv.k);S.found[V]=sv.k}else gain({petals:1});toast(NAME()+' brought back '+costTxt(y)+(sv?' and a '+sv.n.toLowerCase():' and a petal'))},
+ build:v=>{const b=BUILD[v];if(!afford(b.cost))return;pay(b.cost);S.built.push(v);here=v;toast(b.n+' built! Have a look.')},
+ upgrade:v=>{const r=v||ROOMS.find(x=>!S.rooms.includes(x));if(!r||S.rooms.includes(r)||!afford(UPG[r].cost))return;pay(UPG[r].cost);S.rooms.push(r);here=r;toast('New room: '+PLACE[r].n)},
+ cozy:v=>{ACTV=v||null;SKY=0;if(v){here='bedroom';$('#placec').scrollIntoView({behavior:REDUCE?'auto':'smooth',block:'nearest'})}},
+ star:v=>{const C=CONST[S.starbook.length%CONST.length],[x,y]=v.split(',').map(Number),nx=C.p[SKY];if(!nx||nx[0]!==x||nx[1]!==y)return;SKY++;
+  if(SKY>=C.p.length){S.act[V]=[...(S.act[V]||[]),'stars'];S.found_const=C.n;if(!S.starbook.includes(C.n))S.starbook.push(C.n);gain({petals:2});petUntil=Date.now()+1600;toast('You found '+C.n+'! +2 petals')}},
+ kpick:v=>{S.knit={p:v,rows:0}},
+ knitrow:()=>{if(!S.knit||!afford({wool:1})||did(V,'knit'))return;pay({wool:1});S.knit.rows++;S.act[V]=[...(S.act[V]||[]),'knit'];const o=KNIT[S.knit.p];
+  if(S.knit.rows>=o.rows){S.outfits.push(S.knit.p);S.wear=S.knit.p;toast(o.n+' finished! '+NAME()+' is wearing it.');S.knit=null}else toast('One more row done. '+(o.rows-S.knit.rows)+' to go.')},
+ fortadd:()=>{const i=info(V);if(i.ph!=='period'||did(V,'fort'))return;const n=fortN(i);if(n>=FORT.length)return;S.fort={st:i.last,n:n+1};S.act[V]=[...(S.act[V]||[]),'fort'];
+  if(n+1>=FORT.length){gain({petals:5});toast('The fort is finished! +5 petals')}else toast(FORT[n]+' added to the fort')},
+ onb:v=>{const b=ONB,steps=b.mode==='preg'?[0,1,4]:[0,1,2,3,4],ix=steps.indexOf(b.step);
+  if(v==='sample'){S=norm(fresh());ONB=null;setV(TODAY);save();return}
+  if(v==='finish'){finishOnb();return}
+  b.step=steps[Math.max(0,Math.min(steps.length-1,ix+(v==='back'?-1:1)))];$('#onb').scrollTop=0},
+ omode:v=>{ONB.mode=v},
+ onone:()=>{ONB.none=!ONB.none},
+ ostep:v=>{const[k,d]=v.split(':');ONB[k]=Math.max(k==='P'?2:18,Math.min(k==='P'?10:50,ONB[k]+Number(d)))},
+ setmode:v=>{S.mode=v;if(!S.anchor)S.anchor=TODAY;toast(MODES[v].tag+' mode on')},
+ usual:v=>{const[k,d]=v.split(':'),key='usual'+k,cur=S[key]||(k==='P'?5:28);S[key]=Math.max(k==='P'?2:18,Math.min(k==='P'?10:50,cur+Number(d)))},
+ cozyday:()=>{if(S.cozy[V])delete S.cozy[V];else{S.cozy[V]=1;toast(NAME()+' is getting the blankets ready')}},
+ tipok:()=>{const t=curTip();if(t)S.tips[t.id]=1;coachFor=null},
+ tipskip:()=>{S.tips.all=1},
+ pedit:()=>{PSET=pdays();CM=V.slice(0,8)+'01';setTimeout(()=>$('#calc').scrollIntoView({behavior:REDUCE?'auto':'smooth',block:'start'}),0)},
+ pcancel:()=>{PSET=null},
+ pday:v=>{if(!PSET||v>TODAY)return;if(PSET.has(v)){PSET.delete(v);return}
+  const near=[-2,-1,1,2].some(k=>PSET.has(add(v,k)));PSET.add(v);
+  if(!near){const n=stats().pavg;for(let k=1;k<n;k++){const d=add(v,k);if(d>TODAY)break;PSET.add(d)}}},
+ psave:()=>{savePdays(PSET);PSET=null;toast('Period dates saved. Predictions updated.')},
+ water:()=>{S.watered[V]=1;toast('Everything got a drink. Plants grow a day faster.')},
+ tplant:v=>{const[k,c]=v.split(':'),o=TREES[c],ph=info(V).ph;if(ph==='period'||ph==='none'||!afford(o.seed))return;pay(o.seed);S.trees[+k]={t:c,d:V,h:null};toast(o.n+' planted. Grown in about '+o.days+' days.')},
+ pick:v=>{const t=S.trees[+v],ti=tinfo(t);if(!ti.ready)return;gain({fruit:ti.ready});t.h=V;toast('Picked '+ti.ready+' fruit for your next period')},
+ plant:v=>{const[k,c]=v.split(':'),o=CROPS[c],ph=info(V).ph;if(ph==='period'||ph==='none'||!afford(o.seed))return;pay(o.seed);S.plots[+k]={c,d:V};toast(o.n+' planted. Ready in '+o.days+' days.')},
+ harvest:v=>{const p=S.plots[+v],o=CROPS[p.c];gain(o.yield);S.plots[+v]=null;toast('Harvested '+costTxt(o.yield))},
+ soak:()=>{S.soaked[V]=1;toast(info(V).ph==='period'?NAME()+' feels warm and soothed. +2 comfort':'So relaxing. Today\'s gathering brings 50% more.')},
+ invite:v=>{const f=FR.find(x=>x.id===v);S.inv[V]={...(S.inv[V]||{}),[here]:v};gain({petals:1});toast(f.name+'\'s moonling joined you. +1 petal each')},
+ buy:v=>{const s=SHOP[v];if(S.res.petals<s.cost)return;S.res.petals-=s.cost;if(s.room){S.decor.push(v);const d=dp(v);S.dpos[v]=d;toast(s.n+(d.r?' placed in the '+PLACE[d.r].n.toLowerCase():' bought. Bring it into a room with Decorate.'));return}S.outfits.push(v);S.wear=v;toast(s.n+' bought and put on')},
+ send:v=>{if(!afford({honey:1}))return;pay({honey:1});gain({petals:2});S.sent[V]=[...(S.sent[V]||[]),v];toast('Your moonling visited '+FR.find(f=>f.id===v).name+' with tea. +2 petals')},
+ wear:v=>{S.wear=S.wear===v?null:v},
+ fvisit:v=>{FV=v;window.scrollTo({top:0,behavior:REDUCE?'auto':'smooth'})},
+ fback:()=>{FV=null},
+ fhug:v=>{S.hug[V]=[...(S.hug[V]||[]),v];gain({petals:1});toast('A big cuddle for '+FR.find(f=>f.id===v).name+'\'s moonling. +1 petal each')},
+ toTea:()=>{here='tea_house';location.hash='home'},
+ copy:()=>{navigator.clipboard?.writeText('MOON-4821').then(()=>toast('Friend code copied'),()=>toast('Your code is MOON-4821'))},
+ reset:()=>{if(!resetArm){resetArm=true;return}resetArm=false;S=norm(blank());ONB={step:0,P:5,L:28};cracks=0;here='bedroom';ASK=null;SUM=false;location.hash='home';setV(TODAY);$('#nameF').hidden=true;$('#reroll').hidden=false;$('#hTitle').textContent='An egg appeared!';$('#hText').textContent='Tap it to help it hatch. Every egg holds a different moonling.'}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act;if(a!=='reset')resetArm=false;if(a!=='care'&&a!=='careDo')ASK=null;if(['to','go','visit','build','deco','decoGo','toTea','prev','next','today','day'].includes(a))ACTV=null;ACT[a](b.dataset.v);save();render()});
+
+/* petting */
+$('#scene').addEventListener('click',()=>{
+ if(!S.creature||DECO||locked(here))return;const [x,y]=PLACES[here].pos;
+ for(let k=0;k<3;k++)parts.push({x:x+2+k*4+rnd(3),y:y+2-rnd(4),l:10+rnd(5)});
+ if(rar(S.creature.g))for(let k=0;k<8;k++)parts.push({x:x-2+rnd(20),y:y+rnd(16),l:6+rnd(8),s:1});
+ petUntil=Date.now()+1600;
+ if(!S.petted[V]){S.petted[V]=1;save();toast(info(V).ph==='period'?NAME()+' loves that. +1 comfort':NAME()+' loves that.');render()}else draw();
+ if(REDUCE)setTimeout(()=>{parts.length=0;draw()},1000);
+});
+
+/* dragging decorations */
+const cv=$('#scene');
+const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*64,y:(e.clientY-r.top)/r.height*48}};
+cv.addEventListener('pointerdown',e=>{if(!DECO)return;const p=pt(e);
+ const k=inRoom(here).reverse().find(k=>{const d=dp(k);return p.x>=d.x-2&&p.x<d.x+10&&p.y>=d.y-2&&p.y<d.y+10});
+ SEL=k||null;if(!k){draw();return}
+ e.preventDefault();const d=dp(k);drag={k,dx:p.x-d.x,dy:p.y-d.y};try{cv.setPointerCapture(e.pointerId)}catch(_){}
+ S.decor=[...S.decor.filter(x=>x!==k),k];draw()});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e);
+ S.dpos[drag.k]={r:here,x:Math.max(0,Math.min(56,Math.round(p.x-drag.dx))),y:Math.max(0,Math.min(40,Math.round(p.y-drag.dy)))};draw()});
+const drop=()=>{if(!drag)return;drag=null;save();render()};
+cv.addEventListener('pointerup',drop);cv.addEventListener('pointercancel',drop);
+
+/* hatching */
+$('#egg').addEventListener('click',()=>{if(cracks>3)return;const c=$('#eggc');c.classList.remove('wob');void c.offsetWidth;c.classList.add('wob');cracks++;
+ if(cracks<=3){drawEgg();return}
+ const e=c.getContext('2d'),rr=rar(S.egg);e.clearRect(0,0,16,18);plot(e,creature(S.egg,{mood:'happy',stage:0}),0,0);$('#reroll').hidden=true;
+ $('#hTitle').textContent=rr===2?'Ultra rare! A '+FXN[S.egg.fx]+' moonling!':rr?'A rare '+PALN[S.egg.pal]+' moonling hatched!':'It hatched!';
+ $('#hText').textContent=`A tiny ${S.egg.fx?FXN[S.egg.fx]+' ':''}${PALN[S.egg.pal]} moonling with ${EARN[S.egg.ears]}. Grown up, it will be ${SHAPEN[S.egg.shape||0]} with ${PATN[S.egg.pat]}.`+(rr===2?' Only about 1 in 33 eggs is like this.':rr?' About 1 in 8 eggs has a rare colour.':'');$('#nameF').hidden=false;$('#hName').focus()});
+$('#reroll').addEventListener('click',()=>{S.egg=rg();cracks=0;save();drawEgg();const r=rar(S.egg);if(r)toast(r===2?'This egg is glowing…':'This egg shimmers a little…')});
+$('#nameF').addEventListener('submit',e=>{e.preventDefault();const nm=$('#hName').value.trim()||'Pip';S.creature={g:S.egg,name:nm,born:V};cracks=0;save();render();toast('Welcome home, '+nm+'!')});
+
+let tick=0;
+document.addEventListener('change',e=>{if(e.target.id==='share'){S.share=e.target.checked;save();render()}
+ else if(e.target.dataset.k){S.track={...S.track,[e.target.dataset.k]:e.target.checked};save();render()}});
+document.addEventListener('input',e=>{if(e.target.id==='olast'&&ONB){ONB.last=e.target.value;renderOnb();const el=$('#olast');el&&el.focus();return}if(e.target.id==='note'){S.logs[V]={...log(V),note:e.target.value};save()}});
+addEventListener('hashchange',setView);
+function start(data){const ld=data&&data.v===1?data:load();if(ld)S=norm(ld);else{S=norm(blank());ONB={step:0,P:5,L:28}}S.res={fruit:0,...S.res};
+ if(S.creature&&S.seen&&diff(TODAY,S.seen)>=3)setTimeout(()=>toast(NAME()+' missed you. Welcome back!'),600);S.seen=TODAY;save();setView();
+ if(!REDUCE)setInterval(()=>{tick++;if(tick%4===0)frame^=1;for(let k=parts.length-1;k>=0;k--){parts[k].y-=.6;if(--parts[k].l<=0)parts.splice(k,1)}if(VIEW==='home')draw();else if(VIEW==='friends'&&tick%4===0)drawFriend()},140)}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
+}
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>
