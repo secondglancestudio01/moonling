@@ -557,7 +557,7 @@ const norm=s=>({tips:{},mode:'regular',cozy:{},usualP:null,usualL:null,anchor:nu
 let S,V=TODAY,CM=TODAY.slice(0,8)+'01',here='bedroom',frame=0,cracks=0,resetArm=false;
 const blank=()=>({...fresh(),starts:[],lens:{},logs:{},built:[],rooms:['bedroom'],decor:[],plots:[null,null,null,null],trees:[null,null],res:{berries:6,wool:3,honey:3,fruit:0,petals:3}});
 const load=()=>{try{const j=JSON.parse(localStorage.getItem(KEY));return j&&j.v===1?j:null}catch(e){return null}};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{if(ONB)return;/* nothing is kept until setup is finished, so setup shows again if the app is closed early */try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ---------- cycle maths ---------- */
 const sorted=()=>[...S.starts].sort();
