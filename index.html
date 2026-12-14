@@ -248,7 +248,7 @@ textarea{font:inherit;width:100%;min-height:76px;border-radius:12px;border:2px s
 .opt span{color:var(--soft);font-size:14px;line-height:1.4}
 .opt[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
 .stepper{display:flex;align-items:center;gap:10px}
-.stepper b{font-family:"Pixelify Sans",monospace;font-size:30px;min-width:2.2ch;text-align:center;color:#fff}
+.stepper b{font-family:inherit;font-weight:800;font-variant-numeric:tabular-nums;font-size:28px;min-width:2.2ch;text-align:center;color:#fff}
 .odots{display:flex;gap:6px}.odots i{width:26px;height:6px;border-radius:3px;background:var(--line)}.odots i.on{background:var(--acc)}
 .eggs{display:flex;gap:10px;justify-content:center}.eggs img{width:72px;height:80px;image-rendering:pixelated;background:var(--card);border-radius:14px;padding:6px}
 input[type=date]{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);padding:0 12px;font:inherit;color-scheme:dark;max-width:100%}
@@ -277,6 +277,10 @@ input[type=date]{min-height:48px;border-radius:12px;border:2px solid var(--line)
 #coachB .skip{background:none;border:0;color:#7d5c86;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;min-height:44px}
 #coachS[hidden],#coachB[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){#coachS{transition:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#fcode{min-height:44px;font-size:16px;border-radius:10px;border:3px solid #120816;padding:0 12px;width:9.5em;max-width:100%;text-transform:uppercase;letter-spacing:.08em}
+.fcodebox{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#341a3d;border-radius:14px;padding:10px 12px}
+.fcodebox b{font-weight:800;font-size:24px;letter-spacing:.08em;color:#fff;font-variant-numeric:tabular-nums}
 .recap{border:2px solid var(--acc);border-radius:14px;padding:12px;display:grid;gap:4px;background:#341a3d}
 .gbox{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--chip);border-radius:12px;padding:8px 10px}
 .gbox img{width:44px;height:44px;image-rendering:pixelated}
@@ -542,6 +546,43 @@ const NEED={berries:6,wool:3,honey:3,fruit:2};
 const FR=[{id:'mira',name:'Mira',g:{pal:11,ears:2,pat:1,shape:2},st:'cozy',ph:'period',day:2,share:true,decor:['plant','lamp'],wish:'honey'},
  {id:'juno',name:'Juno',g:{pal:2,ears:4,pat:2,shape:1,fx:'glow'},st:'gather',ph:'ovul',day:14,share:true,decor:['lamp'],wish:'berries'},
  {id:'sasha',name:'Sasha',g:{pal:1,ears:1,pat:6,shape:3},st:'build',ph:'foll',day:8,share:false,decor:['plant'],wish:'wool'}];
+/* ---------- real friends (home-screen app only) ---------- */
+const SB={url:'https://slrfwldryspyojxrtxak.supabase.co',key:'sb_publishable__Po94Bf6Lh7wW-SPYzjpug_hGdKrdyZ'}; /* public client key: safe to ship; access is limited by the database rules */
+let SBC=null,ME=null,SBST='off',MYCODE='',FRR=[],RGIFTS=[],FCODE='',lastProf='',profT=null,sbPoll=null;
+const RMSG={vibe:'Sending you good vibes.',hug:'A big cuddle for you.',tea:'Brought you a cup of tea.',gift:'Saw your wish list. Here you go!'};
+const rReward=g=>g.kind==='tea'?{honey:1}:g.kind==='gift'&&['berries','wool','honey'].includes(g.item)?{[g.item]:1}:{petals:1};
+const cInt=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b?v:a;
+const safeG=l=>{l=l&&typeof l==='object'?l:{};const g={pal:cInt(l.pal,0,PALN.length-1),ears:cInt(l.ears,0,EARN.length-1),pat:cInt(l.pat,0,PATN.length-1),shape:cInt(l.shape,0,SHAPEN.length-1)};if(typeof l.fx==='string'&&FXN[l.fx])g.fx=l.fx;return g};
+const fmtCode=c=>c?c.slice(0,4)+'-'+c.slice(4):'';
+function realFriends(){return FRR.map(p=>({id:p.id,real:true,name:(p.mname||'A moonling').slice(0,24),g:safeG(p.look),ph:['period','foll','ovul','lut'].includes(p.mode)?p.mode:null,
+ decor:Array.isArray(p.decor)?p.decor.filter(x=>typeof x==='string'):[],wish:['berries','wool','honey'].includes(p.wish)?p.wish:null,stage:cInt(p.stage,0,2),wear:typeof p.wear==='string'&&OUTFITS[p.wear]?p.wear:undefined}))}
+const ALLF=()=>{const r=realFriends();return r.length?r:FR};
+const hasReal=()=>FRR.length>0;
+function softRender(){if(VIEW==='friends'&&document.activeElement?.id!=='fcode')renderFriends(NAME());renderTabs()}
+async function sbInit(){if(!SB.url||!SB.key||window.claude||SBC)return;SBST='connecting';softRender();
+ try{if(!window.supabase)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+  SBC=window.supabase.createClient(SB.url,SB.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'moonling-auth'}});
+  let{data:{session}}=await SBC.auth.getSession();
+  if(!session){const r=await SBC.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
+  ME=session.user.id;
+  await SBC.from('profiles').upsert({id:ME},{onConflict:'id',ignoreDuplicates:true}).then(()=>{},()=>{});
+  const me=await SBC.from('profiles').select('code').eq('id',ME).single();if(me.error)throw me.error;MYCODE=me.data.code;
+  lastProf='';await sbProfile();await sbRefresh();SBST='on'}
+ catch(e){console.warn('friends offline',e);SBST='err';SBC=null}
+ softRender()}
+function profDoc(){const i=info(TODAY);const ph=i.ph==='late'?'lut':i.ph;
+ return{mname:S.creature?S.creature.name.slice(0,24):'',look:S.creature?S.creature.g:{},stage:S.creature?stage():0,wear:S.wear&&S.wear.length<=20?S.wear:null,
+  decor:(S.decor||[]).filter(x=>typeof x==='string').slice(0,12),wish:S.wish?S.wish.k:null,mode:S.share&&['period','foll','ovul','lut'].includes(ph)?ph:null}}
+async function sbProfile(){if(!SBC||!ME)return;const d=profDoc(),j=JSON.stringify(d);if(j===lastProf)return;
+ const r=await SBC.from('profiles').update({...d,updated_at:new Date().toISOString()}).eq('id',ME);if(!r.error)lastProf=j}
+const sbProfileSoon=()=>{if(!SBC)return;clearTimeout(profT);profT=setTimeout(()=>sbProfile().catch(()=>{}),1500)};
+async function sbRefresh(){if(!SBC||!ME)return;
+ const l=await SBC.from('friendships').select('b');if(l.error)throw l.error;const ids=l.data.map(x=>x.b);
+ if(ids.length){const p=await SBC.from('profiles').select('id,mname,look,stage,wear,decor,wish,mode').in('id',ids);if(!p.error)FRR=p.data}else FRR=[];
+ const g=await SBC.from('gifts').select('id,from_id,kind,item,created_at').eq('to_id',ME).eq('claimed',false).order('created_at').limit(40);if(!g.error)RGIFTS=g.data}
+const sbRefreshSoft=()=>{if(SBC)sbRefresh().then(softRender,()=>{})};
+async function sbSend(to,kind,item){if(!SBC)return false;const r=await SBC.from('gifts').insert({from_id:ME,to_id:to,kind,item:item||null});
+ if(r.error){toast('Couldn\'t reach your friend. Check your internet and try again.');return false}return true}
 const PGIFT=[{d:1,f:'mira',r:{honey:2},m:'Thinking of you. Tea is on me.'},{d:3,f:'sasha',r:{wool:2},m:'Stay warm and rest up!'}];
 
 /* ---------- state ---------- */
@@ -557,7 +598,7 @@ const norm=s=>({tips:{},mode:'regular',cozy:{},usualP:null,usualL:null,anchor:nu
 let S,V=TODAY,CM=TODAY.slice(0,8)+'01',here='bedroom',frame=0,cracks=0,resetArm=false;
 const blank=()=>({...fresh(),starts:[],lens:{},logs:{},built:[],rooms:['bedroom'],decor:[],plots:[null,null,null,null],trees:[null,null],res:{berries:6,wool:3,honey:3,fruit:0,petals:3}});
 const load=()=>{try{const j=JSON.parse(localStorage.getItem(KEY));return j&&j.v===1?j:null}catch(e){return null}};
-const save=()=>{if(ONB)return;/* nothing is kept until setup is finished, so setup shows again if the app is closed early */try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{if(ONB)return;sbProfileSoon();/* nothing is kept until setup is finished, so setup shows again if the app is closed early */try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ---------- cycle maths ---------- */
 const sorted=()=>[...S.starts].sort();
@@ -600,6 +641,8 @@ const age=d=>Math.max(0,diff(V,d))+Object.keys(S.watered).filter(w=>w>=d&&w<=V).
 function tinfo(t){const o=TREES[t.t],a=age(t.d);if(a<o.days)return{grown:false,a,left:o.days-a};const since=t.h?diff(V,t.h):a-o.days;return{grown:true,a,ready:Math.min(4,Math.floor(Math.max(0,since)/o.every)*o.per),next:o.every-Math.max(0,since)%o.every}}
 const stage=()=>{const b=S.creature&&S.creature.born;if(!b)return 2;let c=sorted().filter(x=>x>b&&x<=V).length;if(info(V,true).rhythm)c=Math.max(c,Math.floor(Math.max(0,diff(V,b))/28));return c>=3?2:c>=1?1:0};
 function inbox(){const i=info(V),out=[];
+ RGIFTS.forEach(g=>{const id='r'+g.id;if(!S.claimed[id]){const f=FRR.find(x=>x.id===g.from_id);out.push({id,real:g.id,from:f?(f.mname||'A moonling'):'A friend',r:rReward(g),m:RMSG[g.kind]||'',wish:g.kind==='gift'&&S.wish&&S.wish.k===g.item})}});
+ if(hasReal())return out;
  if(i.ph!=='none'&&!i.rhythm)PGIFT.forEach((g,k)=>{const id=i.last+':'+k;if(i.day>=g.d&&!S.claimed[id])out.push({id,...g})});
  if(S.wish&&V>S.wish.d){const id='wish:'+S.wish.d;if(!S.claimed[id])out.push({id,d:0,f:'juno',r:{[S.wish.k]:2},m:'Saw your wish list. Here you go!',wish:1})}
  return out}
@@ -609,7 +652,7 @@ const NAME=()=>S.creature?S.creature.name:'Your egg';
 const afford=c=>Object.entries(c).every(([k,v])=>S.res[k]>=v);
 const pay=c=>Object.entries(c).forEach(([k,v])=>S.res[k]-=v);
 const gain=r=>Object.entries(r).forEach(([k,v])=>S.res[k]+=v);
-const costTxt=c=>Object.entries(c).map(([k,v])=>v+' '+k).join(', ')||'free';
+const costTxt=c=>Object.entries(c).map(([k,v])=>v+' '+(v===1&&k==='petals'?'petal':k)).join(', ')||'free';
 const hearts=d=>Math.min(3,(S.care[d]||[]).length+(S.soaked[d]?2:0)+(S.petted[d]?1:0)+((S.act||{})[d]||[]).length);
 const did=(d,k)=>((S.act||{})[d]||[]).includes(k);
 const fortN=i=>S.fort&&S.fort.st===i.last?S.fort.n:0;
@@ -838,7 +881,7 @@ function renderOnb(){const o=$('#onb');o.hidden=!ONB;if(!ONB)return;const b=ONB,
    <div class="feat"><div class="fi" style="background:#b89cf033">${ic('tea')}</div><div><b>Cozy care on hard days</b><span>On period days it needs looking after too, so you both slow down together.</span></div></div>
   </div>
   <button class="btn big" data-act="onb" data-v="next">Get started</button>
-  <p class="fine" style="text-align:center">Private: everything stays on this device. Not a medical device or birth control.<br><button class="linkb" data-act="onb" data-v="sample">Just look around with sample data</button></p>`;
+  <p class="fine" style="text-align:center">Private: your cycle data stays on this device. Not a medical device or birth control.<br><button class="linkb" data-act="onb" data-v="sample">Just look around with sample data</button></p>`;
  if(b.step===1)h=`${dots}<h2>What fits you best?</h2><p class="hint">This changes what Moonling predicts and shows. You can change it later in the Cycle tab.</p>
   <div style="display:grid;gap:8px">${Object.entries(MODES).map(([k,m])=>`<button class="opt" data-act="omode" data-v="${k}" aria-pressed="${b.mode===k}"><b>${m.n}</b><span>${m.d}</span></button>`).join('')}</div>${nav('next','Next',!b.mode)}`;
  if(b.step===2)h=`${dots}<h2>${b.mode==='bc'?'When did your last bleed start?':'When did your last period start?'}</h2><p class="hint">A rough date is fine. You can fix it later with Edit period dates.</p>
@@ -1018,7 +1061,8 @@ function renderTabs(){
  $('#tabs').innerHTML=Object.entries(VIEWS).map(([k,t])=>`<a href="#${k}" ${k===VIEW?'aria-current="page"':''}><img src="${icon[k]}" alt=""><span>${t}${k==='friends'&&nb?`<span class="badge" aria-label="${nb} new">${nb}</span>`:''}</span></a>`).join('');
  Object.keys(VIEWS).forEach(k=>$('#v-'+k).hidden=k!==VIEW);
 }
-function setView(){const h=location.hash.slice(1);VIEW=VIEWS[h]?h:'home';render();window.scrollTo(0,0)}
+function setView(){const h=location.hash.slice(1);VIEW=VIEWS[h]?h:'home';render();window.scrollTo(0,0);clearInterval(sbPoll);if(VIEW==='friends'&&SBC){sbRefreshSoft();sbPoll=setInterval(sbRefreshSoft,45000)}}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sbRefreshSoft()});
 function renderWardrobe(n){
  if(!S.creature){$('#wardc').innerHTML=`<div class="card"><h3>Wardrobe</h3><p class="hint">Hatch your egg on the Home tab first.</p></div>`;return}
  const g=S.creature.g;
@@ -1063,19 +1107,27 @@ function renderCycle(n){
    ${S.mode==='preg'?'':`<div class="row" style="justify-content:space-between"><span>Usual period length</span><span class="stepper"><button class="nb" data-act="usual" data-v="P:-1" aria-label="Shorter">−</button><b>${S.usualP||5}</b><button class="nb" data-act="usual" data-v="P:1" aria-label="Longer">+</button></span></div>
    <div class="row" style="justify-content:space-between"><span>Usual cycle length</span><span class="stepper"><button class="nb" data-act="usual" data-v="L:-1" aria-label="Shorter">−</button><b>${S.usualL||28}</b><button class="nb" data-act="usual" data-v="L:1" aria-label="Longer">+</button></span></div>
    <p class="fine">Used until you've logged a few cycles. After that, Moonling learns from your own dates.</p>`}</div>
-  <div class="card"><h3>Your data</h3><p class="hint">In this prototype, everything stays in this browser on this device. Nothing is sent anywhere.</p>
+  <div class="card"><h3>Your data</h3><p class="hint">Your cycle data stays in this browser on this device. If you add friends, they only see your moonling, its outfit and its wish.</p>
    <div class="row"><button class="btn sm" data-act="sum">${SUM?'Hide summary':'Summary for a doctor'}</button><button class="btn sm alt" data-act="dl">Download my data</button></div>
    ${SUM?`<pre class="sum" id="sumt">${esc(summary())}</pre><div class="row"><button class="btn sm alt" data-act="sumcopy">Copy summary</button></div>`:''}
    <div class="row"><button class="btn sm alt" data-act="reset">${resetArm?'Tap again to delete everything':'Delete all my data'}</button></div></div>`;
 }
 const FPH={period:{n:'Period',col:'#e8467c'},foll:{n:'Follicular',col:'#ff9bbd'},ovul:{n:'Ovulation window',col:'#f2b33d'},lut:{n:'Luteal',col:'#a77bd6'}};
 const fmode={period:'Cozy mode',foll:'Building mode',ovul:'Gathering mode',lut:'Nesting mode'};
+function addCard(){
+ if(SBST==='off')return'';
+ if(SBST==='connecting')return'<div class="card"><h3>Add a friend</h3><p class="hint">Connecting…</p></div>';
+ if(SBST==='err')return'<div class="card"><h3>Add a friend</h3><p class="hint">Can\'t reach friends right now. Check your internet connection.</p><div class="row"><button class="btn sm alt" data-act="sbretry">Try again</button></div></div>';
+ return`<div class="card"><h3>Add a friend</h3><p class="hint">Swap codes with a friend to see each other's moonlings and send gifts. Your cycle data never leaves your phone.</p>
+  <div class="fcodebox"><span>Your code</span><b>${fmtCode(MYCODE)}</b><button class="btn sm alt" data-act="codecopy">Copy</button>${navigator.share?'<button class="btn sm alt" data-act="codeshare">Share</button>':''}</div>
+  <form id="addF" class="row" autocomplete="off"><label class="sr" for="fcode">Friend's code</label><input id="fcode" placeholder="Friend's code" maxlength="9" value="${esc(FCODE)}" autocapitalize="characters" spellcheck="false"><button class="btn sm">Add friend</button></form>
+  ${hasReal()?`<details><summary class="hint">Remove a friend</summary><div class="row" style="margin-top:6px">${realFriends().map(f=>`<button class="btn sm alt" data-act="unfriend" data-v="${f.id}">Remove ${esc(f.name)}</button>`).join('')}</div></details>`:''}</div>`}
 function renderFriends(n){
- const f=FV&&FR.find(x=>x.id===FV);
+ const f=FV&&ALLF().find(x=>x.id===FV);
  let house='';
  if(f){const tea=(S.sent[V]||[]).includes(f.id),hug=(S.hug[V]||[]).includes(f.id);
-  const line=f.ph==='period'?(tea||hug?`${f.name}'s moonling perks up. Visits like this really help.`:`${f.name}'s moonling is resting under a blanket. Some company would help.`):`${f.name}'s moonling is happy to see ${n}!`;
-  house=`<div class="fhouse"><canvas id="fview" width="64" height="48" aria-label="${f.name}'s house"></canvas><div class="bubble">${line}</div>
+  const line=f.real&&!f.ph?`${esc(f.name)} is happy to see ${n}!`:f.ph==='period'?(tea||hug?`${esc(f.name)}${f.real?'':'\'s moonling'} perks up. Visits like this really help.`:`${esc(f.name)}${f.real?'':'\'s moonling'} is resting under a blanket. Some company would help.`):`${esc(f.name)}${f.real?'':'\'s moonling'} is happy to see ${n}!`;
+  house=`<div class="fhouse"><canvas id="fview" width="64" height="48" aria-label="${esc(f.name)}'s house"></canvas><div class="bubble">${line}</div>
    <div class="quick"><div class="qr">
     <button class="btn" data-act="send" data-v="${f.id}" ${tea||!S.creature||!afford({honey:1})?'disabled':''}>${ic('tea')}Bring tea<small>${tea?'done':'1 honey · +2 petals'}</small></button>
     <button class="btn" data-act="fhug" data-v="${f.id}" ${hug||!S.creature?'disabled':''}>${ic('heart')}Cuddle<small>${hug?'done':'+1 petal'}</small></button>
@@ -1084,28 +1136,34 @@ function renderFriends(n){
  const ib=inbox();
  $('#friendc').innerHTML=`<h2 style="font-size:clamp(32px,5vw,44px)">Friends</h2>${house}
   <div class="card"><h3>Gift box</h3><p class="hint">Friends' moonlings leave care packages, even when you're not online.</p>
-   ${ib.length?ib.map(g=>{const fr=FR.find(x=>x.id===g.f);return`<div class="gbox"><img src="${icURL('gift')}" alt=""><div><b>From ${fr.name}</b><p class="hint">"${g.m}" · ${costTxt(g.r)}</p></div><button class="btn sm" data-act="claim" data-v="${g.id}" ${S.creature?'':'disabled'}>Open</button></div>`}).join(''):'<p class="hint">Nothing new. Your friends will send something during your period.</p>'}
-   <div><p class="hint">Your wish list: ask friends for something you're low on</p><div class="seg">${['berries','wool','honey'].map(k=>`<button class="chip" data-act="wish" data-v="${k}" aria-pressed="${S.wish&&S.wish.k===k}">${ic(k)}${cap(k)}</button>`).join('')}</div>${S.wish?`<p class="hint" style="margin-top:6px">Your friends can see you wish for ${S.wish.k}. Usually someone sends it the next day.</p>`:''}</div></div>
-  <div class="card"><h3>Your circle</h3><p class="hint">Visit a friend's house to bring tea or a cuddle. Visits earn kindness petals for both of you. Sample friends.</p>
-   ${FR.map(fr=>`<div class="fcard"><img src="${crURL(fr.g,{mood:fr.ph==='period'?'sleepy':'happy',blanket:fr.ph==='period'})}" alt=""><div style="display:grid;gap:6px">
+   ${ib.length?ib.map(g=>{const from=g.real?g.from:FR.find(x=>x.id===g.f).name;return`<div class="gbox"><img src="${icURL('gift')}" alt=""><div><b>From ${esc(from)}</b><p class="hint">"${esc(g.m)}" · ${costTxt(g.r)}</p></div><button class="btn sm" data-act="claim" data-v="${g.id}" ${S.creature?'':'disabled'}>Open</button></div>`}).join(''):'<p class="hint">Nothing new. Your friends will send something during your period.</p>'}
+   <div><p class="hint">Your wish list: ask friends for something you're low on</p><div class="seg">${['berries','wool','honey'].map(k=>`<button class="chip" data-act="wish" data-v="${k}" aria-pressed="${S.wish&&S.wish.k===k}">${ic(k)}${cap(k)}</button>`).join('')}</div>${S.wish?`<p class="hint" style="margin-top:6px">${hasReal()?`Your friends can see you wish for ${S.wish.k}.`:`Your friends can see you wish for ${S.wish.k}. Usually someone sends it the next day.`}</p>`:''}</div></div>
+  ${addCard()}
+  <div class="card"><h3>${hasReal()?'Your circle':'Example friends'}</h3><p class="hint">${hasReal()?'Visit a friend\'s house to bring tea or a cuddle. Visits earn kindness petals.':'Mira, Juno and Sasha show how it works. They go away once you add a real friend.'}</p>
+   ${hasReal()?realFriends().map(fr=>`<div class="fcard"><img src="${crURL(fr.g,{mood:fr.ph==='period'?'sleepy':'happy',blanket:fr.ph==='period',outfit:fr.wear,stage:fr.stage})}" alt=""><div style="display:grid;gap:6px">
+    <div class="row" style="justify-content:space-between"><b>${esc(fr.name)} ${rar(fr.g)?rarTag(fr.g):''}</b><button class="btn sm ${FV===fr.id?'alt':''}" data-act="fvisit" data-v="${fr.id}">${FV===fr.id?'You\'re here':'Visit house'}</button></div>
+    <span class="hint">${fr.ph?fmode[fr.ph]:'Keeps their cycle private'}</span>
+    <div class="row"><button class="btn sm alt" data-act="vibe" data-v="${fr.id}" ${(S.vibes[V]||[]).includes(fr.id)||!S.creature?'disabled':''}>${ic('heart')}${(S.vibes[V]||[]).includes(fr.id)?'Vibes sent':'Good vibes'}</button>
+    <button class="btn sm alt" data-act="give" data-v="${fr.id}" ${!fr.wish||(S.gave[V]||[]).includes(fr.id)||!S.creature||!afford({[fr.wish]:1})?'disabled':''}>${fr.wish?ic(fr.wish):''}${(S.gave[V]||[]).includes(fr.id)?'Sent':fr.wish?'Send 1 '+fr.wish:'No wish yet'}</button></div>
+    <span class="hint">${fr.wish?'Wishes for '+fr.wish:'No wishes right now'}</span></div></div>`).join(''):FR.map(fr=>`<div class="fcard"><img src="${crURL(fr.g,{mood:fr.ph==='period'?'sleepy':'happy',blanket:fr.ph==='period'})}" alt=""><div style="display:grid;gap:6px">
     <div class="row" style="justify-content:space-between"><b>${fr.name} ${rar(fr.g)?rarTag(fr.g):''}</b><button class="btn sm ${FV===fr.id?'alt':''}" data-act="fvisit" data-v="${fr.id}">${FV===fr.id?'You\'re here':'Visit house'}</button></div>
     ${fr.share?`<span class="hint">Day ${fr.day} · ${FPH[fr.ph].n} · ${fmode[fr.ph]}</span>${bar(fr)}`:`<span class="hint">${fmode[fr.ph]} · keeps their cycle private</span>`}
     <div class="row"><button class="btn sm alt" data-act="vibe" data-v="${fr.id}" ${(S.vibes[V]||[]).includes(fr.id)||!S.creature?'disabled':''}>${ic('heart')}${(S.vibes[V]||[]).includes(fr.id)?'Vibes sent':'Good vibes'}</button>
     <button class="btn sm alt" data-act="give" data-v="${fr.id}" ${(S.gave[V]||[]).includes(fr.id)||!S.creature||!afford({[fr.wish]:1})?'disabled':''}>${ic(fr.wish)}${(S.gave[V]||[]).includes(fr.id)?'Sent':'Send 1 '+fr.wish}</button></div>
     <span class="hint">Wishes for ${fr.wish}</span></div></div>`).join('')}</div>
   <div class="card"><h3>Your privacy</h3>
-   <label class="sw"><input type="checkbox" id="share" ${S.share?'checked':''}> Share my cycle day and phase with friends</label>
-   <p class="hint">${S.share?'Friends see your cycle day and phase, like the bars above. Never your symptoms or flow.':'Friends only see your moonling\'s mode, like Cozy mode. Never your dates or symptoms.'}</p>
+   <label class="sw"><input type="checkbox" id="share" ${S.share?'checked':''}> Show friends my moonling's mode</label>
+   <p class="hint">${S.share?'Friends see a mode like Cozy mode or Gathering mode. Never your dates, symptoms or flow.':'Friends see your moonling, its outfit and its wish. Nothing about your cycle. Turn this on to let them know when you\'re in Cozy mode.'}</p>
    <p class="hint">Mira, Juno and Sasha are sample friends to show how it works. Adding real friends is coming soon.</p></div>`;
  drawFriend();
 }
 function drawFriend(){
- const cv=$('#fview'),f=FV&&FR.find(x=>x.id===FV);if(!cv||!f)return;
- const keep=ctx;ctx=cv.getContext('2d');const c=SC[f.ph],b=frame&&!REDUCE?1:0,tea=(S.sent[V]||[]).includes(f.id),hug=(S.hug[V]||[]).includes(f.id);
+ const cv=$('#fview'),f=FV&&ALLF().find(x=>x.id===FV);if(!cv||!f)return;
+ const keep=ctx;ctx=cv.getContext('2d');const c=SC[f.ph||'foll'],b=frame&&!REDUCE?1:0,tea=(S.sent[V]||[]).includes(f.id),hug=(S.hug[V]||[]).includes(f.id);
  ctx.clearRect(0,0,64,48);wall(c.wall,c.dot);win(40,6,17,15,c);floor(c.fl,c.fl2);ell(31.5,43,15,3.6,c.rug,c.rug2);
  if(f.decor.includes('plant'))plot(ctx,iconPx('plant'),1,26);if(f.decor.includes('lamp'))plot(ctx,iconPx('lamp'),56,26);
  if(c.night)ell(31.5,42,18,5,'rgba(255,214,150,.12)')
- drawCr(f.g,{mood:f.ph==='period'&&!tea&&!hug?'sleepy':'happy',blanket:f.ph==='period'},14,25+b);
+ drawCr(f.g,{mood:f.ph==='period'&&!tea&&!hug?'sleepy':'happy',blanket:f.ph==='period',outfit:f.wear,stage:f.real?f.stage:undefined},14,25+b);
  if(S.creature)drawCr(S.creature.g,{mood:'happy',outfit:S.wear,stage:stage()},34,25+(1-b));
  if(tea)plot(ctx,iconPx('tea'),4,37);
  if(hug)[[1,0],[3,0],[0,1],[1,1],[2,1],[3,1],[4,1],[1,2],[2,2],[3,2],[2,3]].forEach(([a,d])=>rect(29+a,19-b+d,1,1,'#ff6f9a'));
@@ -1139,10 +1197,11 @@ const ACT={
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;document.body.appendChild(a);a.click();a.remove();toast('Downloading your data')}catch(e){toast('Downloads are blocked here')}},
  careDo:v=>{const[k,a]=v.split(':'),c=CARE[k];ASK=null;if(!afford(c.cost))return;pay(c.cost);if(k!=='cuddle')here='bedroom';else petUntil=Date.now()+1600;S.care[V]=[...(S.care[V]||[]),k];
   if(a!=='s'){S.self[V]=[...(S.self[V]||[]),k];gain({petals:1});toast('You looked after yourself too. +1 petal')}else toast(hearts(V)>=3?NAME()+' feels much better.':c.n+' done.')},
- claim:v=>{const g=inbox().find(x=>x.id===v);if(!g)return;gain(g.r);S.claimed[v]=1;if(g.wish)S.wish=null;toast(FR.find(x=>x.id===g.f).name+' sent '+costTxt(g.r))},
+ claim:v=>{const g=inbox().find(x=>x.id===v);if(!g)return;gain(g.r);S.claimed[v]=1;if(g.wish)S.wish=null;
+  if(g.real){RGIFTS=RGIFTS.filter(x=>x.id!==g.real);SBC&&SBC.from('gifts').update({claimed:true}).eq('id',g.real).then(()=>{},()=>{});toast(g.from+' sent '+costTxt(g.r))}else toast(FR.find(x=>x.id===g.f).name+' sent '+costTxt(g.r))},
  wish:v=>{S.wish=S.wish&&S.wish.k===v?null:{k:v,d:V}},
- vibe:v=>{S.vibes[V]=[...(S.vibes[V]||[]),v];gain({petals:1});toast('Good vibes sent to '+FR.find(f=>f.id===v).name+'. +1 petal')},
- give:v=>{const fr=FR.find(f=>f.id===v);if(!afford({[fr.wish]:1}))return;pay({[fr.wish]:1});S.gave[V]=[...(S.gave[V]||[]),v];gain({petals:2});toast(fr.name+' got 1 '+fr.wish+'. +2 petals')},
+ vibe:v=>{const f=ALLF().find(x=>x.id===v);if(!f)return;S.vibes[V]=[...(S.vibes[V]||[]),v];gain({petals:1});if(f.real)sbSend(v,'vibe');toast('Good vibes sent to '+f.name+'. +1 petal')},
+ give:v=>{const fr=ALLF().find(f=>f.id===v);if(!fr||!fr.wish||!afford({[fr.wish]:1}))return;pay({[fr.wish]:1});S.gave[V]=[...(S.gave[V]||[]),v];gain({petals:2});if(fr.real)sbSend(v,'gift',fr.wish);toast(fr.name+' got 1 '+fr.wish+'. +2 petals')},
  sym:v=>{const l=log(V);S.logs[V]={...l,sym:l.sym.includes(v)?l.sym.filter(s=>s!==v):[...l.sym,v]}},
  care:v=>{if(!afford(CARE[v].cost))return;ASK=v},
  gift:()=>{const i=info(V),g=GIFTS[(i.day-1)%GIFTS.length];let msg;
@@ -1187,14 +1246,19 @@ const ACT={
  soak:()=>{S.soaked[V]=1;toast(info(V).ph==='period'?NAME()+' feels warm and soothed. +2 comfort':'So relaxing. Today\'s gathering brings 50% more.')},
  invite:v=>{const f=FR.find(x=>x.id===v);S.inv[V]={...(S.inv[V]||{}),[here]:v};gain({petals:1});toast(f.name+'\'s moonling joined you. +1 petal each')},
  buy:v=>{const s=SHOP[v];if(S.res.petals<s.cost)return;S.res.petals-=s.cost;if(s.room){S.decor.push(v);const d=dp(v);S.dpos[v]=d;toast(s.n+(d.r?' placed in the '+PLACE[d.r].n.toLowerCase():' bought. Bring it into a room with Decorate.'));return}S.outfits.push(v);S.wear=v;toast(s.n+' bought and put on')},
- send:v=>{if(!afford({honey:1}))return;pay({honey:1});gain({petals:2});S.sent[V]=[...(S.sent[V]||[]),v];toast('Your moonling visited '+FR.find(f=>f.id===v).name+' with tea. +2 petals')},
+ send:v=>{const f=ALLF().find(x=>x.id===v);if(!f||!afford({honey:1}))return;pay({honey:1});gain({petals:2});S.sent[V]=[...(S.sent[V]||[]),v];if(f.real)sbSend(v,'tea');toast('Your moonling visited '+f.name+' with tea. +2 petals')},
  wear:v=>{S.wear=S.wear===v?null:v},
  fvisit:v=>{FV=v;window.scrollTo({top:0,behavior:REDUCE?'auto':'smooth'})},
  fback:()=>{FV=null},
- fhug:v=>{S.hug[V]=[...(S.hug[V]||[]),v];gain({petals:1});toast('A big cuddle for '+FR.find(f=>f.id===v).name+'\'s moonling. +1 petal each')},
+ fhug:v=>{const f=ALLF().find(x=>x.id===v);if(!f)return;S.hug[V]=[...(S.hug[V]||[]),v];gain({petals:1});if(f.real)sbSend(v,'hug');toast('A big cuddle for '+f.name+(f.real?'':'\'s moonling')+'. +1 petal each')},
  toTea:()=>{here='tea_house';location.hash='home'},
+ sbretry:()=>{SBST='off';sbInit()},
+ codecopy:()=>{const c=fmtCode(MYCODE);navigator.clipboard?.writeText(c).then(()=>toast('Code copied'),()=>toast('Your code is '+c))},
+ codeshare:()=>{navigator.share?.({title:'Moonling',text:`Add me on Moonling! My friend code is ${fmtCode(MYCODE)}. Get the app: ${location.origin+location.pathname}`}).catch(()=>{})},
+ unfriend:v=>{const f=realFriends().find(x=>x.id===v);if(!f||!SBC)return;if(!confirm('Remove '+f.name+' from your friends? You can add them again with their code.'))return;
+  SBC.rpc('remove_friend',{other:v}).then(r=>{if(r.error){toast('Couldn\'t remove them. Try again.');return}FRR=FRR.filter(x=>x.id!==v);if(FV===v)FV=null;toast(f.name+' was removed');softRender()})},
  copy:()=>{navigator.clipboard?.writeText('MOON-4821').then(()=>toast('Friend code copied'),()=>toast('Your code is MOON-4821'))},
- reset:()=>{if(!resetArm){resetArm=true;return}resetArm=false;S=norm(blank());ONB={step:0,P:5,L:28};cracks=0;here='bedroom';ASK=null;SUM=false;location.hash='home';setV(TODAY);$('#nameF').hidden=true;$('#reroll').hidden=false;$('#hTitle').textContent='An egg appeared!';$('#hText').textContent='Tap it to help it hatch. Every egg holds a different moonling.'}};
+ reset:()=>{if(!resetArm){resetArm=true;return}resetArm=false;if(SBC&&ME){SBC.from('profiles').delete().eq('id',ME).then(()=>SBC.auth.signOut()).then(()=>{SBC=null;ME=null;FRR=[];RGIFTS=[];MYCODE='';SBST='off';sbInit()},()=>{})}S=norm(blank());ONB={step:0,P:5,L:28};cracks=0;here='bedroom';ASK=null;SUM=false;location.hash='home';setV(TODAY);$('#nameF').hidden=true;$('#reroll').hidden=false;$('#hTitle').textContent='An egg appeared!';$('#hText').textContent='Tap it to help it hatch. Every egg holds a different moonling.'}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act;if(a!=='reset')resetArm=false;if(a!=='care'&&a!=='careDo')ASK=null;if(['to','go','visit','build','deco','decoGo','toTea','prev','next','today','day'].includes(a))ACTV=null;ACT[a](b.dataset.v);save();render()});
 
 /* petting */
@@ -1232,10 +1296,16 @@ $('#nameF').addEventListener('submit',e=>{e.preventDefault();const nm=$('#hName'
 let tick=0;
 document.addEventListener('change',e=>{if(e.target.id==='share'){S.share=e.target.checked;save();render()}
  else if(e.target.dataset.k){S.track={...S.track,[e.target.dataset.k]:e.target.checked};save();render()}});
-document.addEventListener('input',e=>{if(e.target.id==='olast'&&ONB){ONB.last=e.target.value;renderOnb();const el=$('#olast');el&&el.focus();return}if(e.target.id==='note'){S.logs[V]={...log(V),note:e.target.value};save()}});
+document.addEventListener('submit',e=>{if(e.target.id!=='addF')return;e.preventDefault();const code=FCODE.trim();if(!SBC||!code)return;
+ if(code.replace('-','').toUpperCase()===MYCODE){toast('That\'s your own code. Ask your friend for theirs.');return}
+ SBC.rpc('add_friend',{friend_code:code}).then(async r=>{if(r.error||!r.data){toast('Couldn\'t add them. Check your internet.');return}
+  if(!r.data.ok){toast(r.data.error==='not_found'?'No moonling has that code. Check it and try again.':r.data.error==='self'?'That\'s your own code.':'Couldn\'t add them.');return}
+  FCODE='';await sbRefresh().catch(()=>{});const f=FRR.find(x=>x.id===r.data.id);toast((f&&f.mname?f.mname:'Your friend')+' is now in your circle!');document.activeElement?.blur();softRender()})});
+document.addEventListener('input',e=>{if(e.target.id==='fcode'){FCODE=e.target.value;return}if(e.target.id==='olast'&&ONB){ONB.last=e.target.value;renderOnb();const el=$('#olast');el&&el.focus();return}if(e.target.id==='note'){S.logs[V]={...log(V),note:e.target.value};save()}});
 addEventListener('hashchange',setView);
 function start(data){const ld=data&&data.v===1?data:load();if(ld)S=norm(ld);else{S=norm(blank());ONB={step:0,P:5,L:28}}S.res={fruit:0,...S.res};
  if(S.creature&&S.seen&&diff(TODAY,S.seen)>=3)setTimeout(()=>toast(NAME()+' missed you. Welcome back!'),600);S.seen=TODAY;save();setView();
+ setTimeout(sbInit,400);
  if(!REDUCE)setInterval(()=>{tick++;if(tick%4===0)frame^=1;for(let k=parts.length-1;k>=0;k--){parts[k].y-=.6;if(--parts[k].l<=0)parts.splice(k,1)}if(VIEW==='home')draw();else if(VIEW==='friends'&&tick%4===0)drawFriend()},140)}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
