@@ -556,7 +556,8 @@ const safeG=l=>{l=l&&typeof l==='object'?l:{};const g={pal:cInt(l.pal,0,PALN.len
 const fmtCode=c=>c?c.slice(0,4)+'-'+c.slice(4):'';
 function realFriends(){return FRR.map(p=>({id:p.id,real:true,name:(p.mname||'A moonling').slice(0,24),g:safeG(p.look),ph:['period','foll','ovul','lut'].includes(p.mode)?p.mode:null,
  decor:Array.isArray(p.decor)?p.decor.filter(x=>typeof x==='string'):[],wish:['berries','wool','honey'].includes(p.wish)?p.wish:null,stage:cInt(p.stage,0,2),wear:typeof p.wear==='string'&&OUTFITS[p.wear]?p.wear:undefined}))}
-const ALLF=()=>{const r=realFriends();return r.length?r:FR};
+const ONLINE=!!SB.url&&!window.claude; /* the home-screen app: real friends only, no examples */
+const ALLF=()=>{const r=realFriends();return r.length||ONLINE?r:FR};
 const hasReal=()=>FRR.length>0;
 function softRender(){if(VIEW==='friends'&&document.activeElement?.id!=='fcode')renderFriends(NAME());renderTabs()}
 async function sbInit(){if(!SB.url||!SB.key||window.claude||SBC)return;SBST='connecting';softRender();
@@ -642,7 +643,7 @@ function tinfo(t){const o=TREES[t.t],a=age(t.d);if(a<o.days)return{grown:false,a
 const stage=()=>{const b=S.creature&&S.creature.born;if(!b)return 2;let c=sorted().filter(x=>x>b&&x<=V).length;if(info(V,true).rhythm)c=Math.max(c,Math.floor(Math.max(0,diff(V,b))/28));return c>=3?2:c>=1?1:0};
 function inbox(){const i=info(V),out=[];
  RGIFTS.forEach(g=>{const id='r'+g.id;if(!S.claimed[id]){const f=FRR.find(x=>x.id===g.from_id);out.push({id,real:g.id,from:f?(f.mname||'A moonling'):'A friend',r:rReward(g),m:RMSG[g.kind]||'',wish:g.kind==='gift'&&S.wish&&S.wish.k===g.item})}});
- if(hasReal())return out;
+ if(hasReal()||ONLINE)return out;
  if(i.ph!=='none'&&!i.rhythm)PGIFT.forEach((g,k)=>{const id=i.last+':'+k;if(i.day>=g.d&&!S.claimed[id])out.push({id,...g})});
  if(S.wish&&V>S.wish.d){const id='wish:'+S.wish.d;if(!S.claimed[id])out.push({id,d:0,f:'juno',r:{[S.wish.k]:2},m:'Saw your wish list. Here you go!',wish:1})}
  return out}
@@ -662,7 +663,7 @@ const inRoom=r=>S.decor.filter(k=>dp(k).r===r);
 const locked=p=>ROOMS.includes(p)&&!S.rooms.includes(p);
 let DECO=false,SEL=null,drag=null;
 const places=()=>[...ROOMS,...['garden','spring','tea_house'].filter(b=>S.built.includes(b))];
-const invited=p=>{const id=(S.inv[V]||{})[p];return id&&FR.find(f=>f.id===id)};
+const invited=p=>{const id=(S.inv[V]||{})[p];return id&&ALLF().find(f=>f.id===id)};
 function gatherYield(i){const y={...YIELD[i.ph]};if(S.built.includes('garden'))y.berries+=1;if(stage()===2)y.honey=(y.honey||0)+1;if(S.soaked[V])for(const k in y)y[k]=Math.ceil(y[k]*1.5);return y}
 
 /* ---------- scene ---------- */
@@ -796,8 +797,9 @@ function drawEgg(){const c=$('#eggc'),e=c.getContext('2d'),rr=rar(S.egg);e.clear
 
 /* ---------- place panel ---------- */
 function inviteRow(p){const f=invited(p);
- if(f)return`<p class="done">${f.name}'s moonling is here with you</p>`;
- return`<div class="row"><span class="hint">Invite a friend:</span>${FR.map(fr=>`<button class="btn sm alt" data-act="invite" data-v="${fr.id}"><img class="ic" src="${crURL(fr.g,{mood:'happy'})}" alt="">${fr.name}</button>`).join('')}</div>`}
+ if(f)return`<p class="done">${esc(f.name)}${f.real?' is':'\'s moonling is'} here with you</p>`;
+ const fl=ALLF();if(!fl.length)return'';
+ return`<div class="row"><span class="hint">Invite a friend:</span>${fl.map(fr=>`<button class="btn sm alt" data-act="invite" data-v="${fr.id}"><img class="ic" src="${crURL(fr.g,{mood:'happy'})}" alt="">${esc(fr.name)}</button>`).join('')}</div>`}
 function cozyPanel(i,n){
  const back='<button class="btn sm alt" data-act="cozy" data-v="">Close</button>';
  if(ACTV==='stars'){const dn=did(V,'stars'),C=dn&&CONST.find(c=>c.n===S.found_const)||CONST[S.starbook.length%CONST.length];
@@ -954,7 +956,7 @@ function render(){
   lut:i.day>i.L-4?`${n} is a bit grumpy and slowing down. Time to stock the den.`:`${n} is getting the den ready for next period.`,
   late:`${n} is waiting with the blankets ready. Periods are often a little late.`,none:`Log your period so ${n} can follow your cycle.`};
   const sv=S.found[V]&&SOUV.find(x=>x.k===S.found[V]);
-  $('#bubble').textContent=!S.creature?'Tap the egg to meet your moonling.':f?`${f.name}'s moonling came along. ${n} is so happy!`:sv?`${n} ${sv.t}! It's in your souvenir book.`:lines[i.ph]}
+  $('#bubble').textContent=!S.creature?'Tap the egg to meet your moonling.':f?`${f.name}${f.real?'':'\'s moonling'} came along. ${n} is so happy!`:sv?`${n} ${sv.t}! It's in your souvenir book.`:lines[i.ph]}
  $('#placec').innerHTML=placePanel(i);$('#placec').hidden=!S.creature;
  {let q='';
   if(S.creature&&i.ph==='period'){const hc=hearts(V),done=S.care[V]||[],gd=S.gifts[V];
@@ -1136,10 +1138,10 @@ function renderFriends(n){
  const ib=inbox();
  $('#friendc').innerHTML=`<h2 style="font-size:clamp(32px,5vw,44px)">Friends</h2>${house}
   <div class="card"><h3>Gift box</h3><p class="hint">Friends' moonlings leave care packages, even when you're not online.</p>
-   ${ib.length?ib.map(g=>{const from=g.real?g.from:FR.find(x=>x.id===g.f).name;return`<div class="gbox"><img src="${icURL('gift')}" alt=""><div><b>From ${esc(from)}</b><p class="hint">"${esc(g.m)}" · ${costTxt(g.r)}</p></div><button class="btn sm" data-act="claim" data-v="${g.id}" ${S.creature?'':'disabled'}>Open</button></div>`}).join(''):'<p class="hint">Nothing new. Your friends will send something during your period.</p>'}
+   ${ib.length?ib.map(g=>{const from=g.real?g.from:FR.find(x=>x.id===g.f).name;return`<div class="gbox"><img src="${icURL('gift')}" alt=""><div><b>From ${esc(from)}</b><p class="hint">"${esc(g.m)}" · ${costTxt(g.r)}</p></div><button class="btn sm" data-act="claim" data-v="${g.id}" ${S.creature?'':'disabled'}>Open</button></div>`}).join(''):(ONLINE?'<p class="hint">Nothing new yet.</p>':'<p class="hint">Nothing new. Your friends will send something during your period.</p>')}
    <div><p class="hint">Your wish list: ask friends for something you're low on</p><div class="seg">${['berries','wool','honey'].map(k=>`<button class="chip" data-act="wish" data-v="${k}" aria-pressed="${S.wish&&S.wish.k===k}">${ic(k)}${cap(k)}</button>`).join('')}</div>${S.wish?`<p class="hint" style="margin-top:6px">${hasReal()?`Your friends can see you wish for ${S.wish.k}.`:`Your friends can see you wish for ${S.wish.k}. Usually someone sends it the next day.`}</p>`:''}</div></div>
   ${addCard()}
-  <div class="card"><h3>${hasReal()?'Your circle':'Example friends'}</h3><p class="hint">${hasReal()?'Visit a friend\'s house to bring tea or a cuddle. Visits earn kindness petals.':'Mira, Juno and Sasha show how it works. They go away once you add a real friend.'}</p>
+  ${ONLINE&&!hasReal()?'<div class="card"><h3>Your circle</h3><p class="hint">No friends yet. Send your code to a friend, or add theirs above, and their moonling will show up here.</p></div>':`<div class="card"><h3>${hasReal()?'Your circle':'Example friends'}</h3><p class="hint">${hasReal()?'Visit a friend\'s house to bring tea or a cuddle. Visits earn kindness petals.':'Mira, Juno and Sasha show how it works. They go away once you add a real friend.'}</p>
    ${hasReal()?realFriends().map(fr=>`<div class="fcard"><img src="${crURL(fr.g,{mood:fr.ph==='period'?'sleepy':'happy',blanket:fr.ph==='period',outfit:fr.wear,stage:fr.stage})}" alt=""><div style="display:grid;gap:6px">
     <div class="row" style="justify-content:space-between"><b>${esc(fr.name)} ${rar(fr.g)?rarTag(fr.g):''}</b><button class="btn sm ${FV===fr.id?'alt':''}" data-act="fvisit" data-v="${fr.id}">${FV===fr.id?'You\'re here':'Visit house'}</button></div>
     <span class="hint">${fr.ph?fmode[fr.ph]:'Keeps their cycle private'}</span>
@@ -1150,11 +1152,11 @@ function renderFriends(n){
     ${fr.share?`<span class="hint">Day ${fr.day} · ${FPH[fr.ph].n} · ${fmode[fr.ph]}</span>${bar(fr)}`:`<span class="hint">${fmode[fr.ph]} · keeps their cycle private</span>`}
     <div class="row"><button class="btn sm alt" data-act="vibe" data-v="${fr.id}" ${(S.vibes[V]||[]).includes(fr.id)||!S.creature?'disabled':''}>${ic('heart')}${(S.vibes[V]||[]).includes(fr.id)?'Vibes sent':'Good vibes'}</button>
     <button class="btn sm alt" data-act="give" data-v="${fr.id}" ${(S.gave[V]||[]).includes(fr.id)||!S.creature||!afford({[fr.wish]:1})?'disabled':''}>${ic(fr.wish)}${(S.gave[V]||[]).includes(fr.id)?'Sent':'Send 1 '+fr.wish}</button></div>
-    <span class="hint">Wishes for ${fr.wish}</span></div></div>`).join('')}</div>
+    <span class="hint">Wishes for ${fr.wish}</span></div></div>`).join('')}</div>`}
   <div class="card"><h3>Your privacy</h3>
    <label class="sw"><input type="checkbox" id="share" ${S.share?'checked':''}> Show friends my moonling's mode</label>
    <p class="hint">${S.share?'Friends see a mode like Cozy mode or Gathering mode. Never your dates, symptoms or flow.':'Friends see your moonling, its outfit and its wish. Nothing about your cycle. Turn this on to let them know when you\'re in Cozy mode.'}</p>
-   <p class="hint">Mira, Juno and Sasha are sample friends to show how it works. Adding real friends is coming soon.</p></div>`;
+   ${ONLINE?'':'<p class="hint">Mira, Juno and Sasha are sample friends to show how it works. Real friends work in the home-screen app.</p>'}</div>`;
  drawFriend();
 }
 function drawFriend(){
@@ -1244,7 +1246,7 @@ const ACT={
  plant:v=>{const[k,c]=v.split(':'),o=CROPS[c],ph=info(V).ph;if(ph==='period'||ph==='none'||!afford(o.seed))return;pay(o.seed);S.plots[+k]={c,d:V};toast(o.n+' planted. Ready in '+o.days+' days.')},
  harvest:v=>{const p=S.plots[+v],o=CROPS[p.c];gain(o.yield);S.plots[+v]=null;toast('Harvested '+costTxt(o.yield))},
  soak:()=>{S.soaked[V]=1;toast(info(V).ph==='period'?NAME()+' feels warm and soothed. +2 comfort':'So relaxing. Today\'s gathering brings 50% more.')},
- invite:v=>{const f=FR.find(x=>x.id===v);S.inv[V]={...(S.inv[V]||{}),[here]:v};gain({petals:1});toast(f.name+'\'s moonling joined you. +1 petal each')},
+ invite:v=>{const f=ALLF().find(x=>x.id===v);if(!f)return;S.inv[V]={...(S.inv[V]||{}),[here]:v};gain({petals:1});toast(f.name+(f.real?'':'\'s moonling')+' joined you. +1 petal each')},
  buy:v=>{const s=SHOP[v];if(S.res.petals<s.cost)return;S.res.petals-=s.cost;if(s.room){S.decor.push(v);const d=dp(v);S.dpos[v]=d;toast(s.n+(d.r?' placed in the '+PLACE[d.r].n.toLowerCase():' bought. Bring it into a room with Decorate.'));return}S.outfits.push(v);S.wear=v;toast(s.n+' bought and put on')},
  send:v=>{const f=ALLF().find(x=>x.id===v);if(!f||!afford({honey:1}))return;pay({honey:1});gain({petals:2});S.sent[V]=[...(S.sent[V]||[]),v];if(f.real)sbSend(v,'tea');toast('Your moonling visited '+f.name+' with tea. +2 petals')},
  wear:v=>{S.wear=S.wear===v?null:v},
