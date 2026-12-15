@@ -766,7 +766,7 @@ function drawCr(g,o,x,y){const fx=g.fx,t=REDUCE?0:tick,pet=o.pet;
  if(fx==='glow'&&t%8<4)[[x-1,y+4],[x+16,y+9]].forEach(([a,d])=>rect(a,d,1,1,'#fff6c2'));
  if(pet&&(fx||g.pal>=SHINY))for(let k=0;k<7;k++){const an=k*0.9+t*.35,r=10+(t+k)%3,sx=x+8+Math.round(Math.cos(an)*r),sy=y+10+Math.round(Math.sin(an)*r*.85),c=['#fff6c2','#ffd23f','#ffffff'][k%3];
   if((t+k)%3)rect(sx,sy,1,1,c);else{rect(sx,sy-1,1,3,c);rect(sx-1,sy,3,1,c)}}}
-const giftWaiting=()=>S.creature&&!S.gifts[V]&&info(V).ph==='period'&&!locked(here)&&!DECO;
+const giftWaiting=()=>S.creature&&!S.gifts[V]&&info(V).ph==='period'&&!info(V).cozy&&!locked(here)&&!DECO;
 const giftPos=()=>{const P=PLACES[here],[x,y]=P.pos,f=invited(here);let gx=f?x-11:x+18;if(gx>55)gx=x-11;if(gx<1)gx=x+18;return[Math.max(1,Math.min(55,gx)),Math.min(39,y+8)]};
 function draw(){
  if(!PLACES[here])here='bedroom';
@@ -969,7 +969,7 @@ function render(){
   if(S.creature&&i.ph==='period'){const hc=hearts(V),done=S.care[V]||[],gd=S.gifts[V];
    q=`<div class="qh"><span>Comfort</span><span aria-label="Comfort ${hc} of 3">${[0,1,2].map(k=>`<img src="${icURL('heart',k<hc?{}:{r:'#d9c3d0'})}" alt="">`).join('')}</span></div>
    ${ASK?(()=>{const c=CARE[ASK];return`<div class="ask"><p><b>${c.n} for ${n}</b></p><p>${ASK==='cuddle'?'<span class="breath" aria-hidden="true"></span>':''}${c.q.replace('{n}',n)}</p><div class="row"><button class="btn sm" data-act="careDo" data-v="${ASK}:y">${c.y}</button>${c.w?`<button class="btn sm" data-act="careDo" data-v="${ASK}:w">${c.w}</button>`:''}<button class="btn sm alt" data-act="careDo" data-v="${ASK}:s">Skip</button></div></div>`})():
-   `<div class="qr">${Object.entries(CARE).map(([k,c])=>`<button class="btn ${k==='cuddle'?'alt':''}" data-act="care" data-v="${k}" ${done.includes(k)||!afford(c.cost)?'disabled':''}>${ic(c.ic)}${c.n}<small>${done.includes(k)?'done':costTxt(c.cost)}</small></button>`).join('')}</div>${gd?'':`<p class="hint" style="margin-top:6px">${ic('gift')} A little gift is waiting in the room. Tap it to open.</p>`}
+   `<div class="qr">${Object.entries(CARE).map(([k,c])=>`<button class="btn ${k==='cuddle'?'alt':''}" data-act="care" data-v="${k}" ${done.includes(k)||!afford(c.cost)?'disabled':''}>${ic(c.ic)}${c.n}<small>${done.includes(k)?'done':costTxt(c.cost)}</small></button>`).join('')}</div>${gd||i.cozy?'':`<p class="hint" style="margin-top:6px">${ic('gift')} A little gift is waiting in the room. Tap it to open.</p>`}
    <div class="qh"><span>Cozy time · ${i.cozy?'for your cozy day':'only during your period'}</span></div>
    <div class="qr">${[['stars','Stargaze','star'],['knit','Knit','wool'],['fort','Blanket fort','house']].map(([k,t,icn])=>`<button class="btn ${ACTV===k?'':'alt'}" data-act="cozy" data-v="${k}">${icn==='star'?`<img class="ic" src="${icURL('poster')}" alt="">`:ic(icn)}${t}<small>${did(V,k)?'done today':'open'}</small></button>`).join('')}</div>`}`}
   else if(S.creature&&i.ph!=='none'){const y=gatherYield(i);
@@ -980,7 +980,7 @@ function render(){
  const md=S.mode,ovn=md==='bc'?'Mid-cycle':'Ovulation';
  if(i.cozy){h='Cozy day';sub=`You asked for a cozy day. ${n} will look after you today.`}
  else if(i.ph==='none'){h='Log your first period';sub='Tap the button on the day it started.'}
- else if(i.rhythm){h=md==='preg'?'Pregnancy pause':PH[i.ph].mode;sub=md==='preg'?`Cycle tracking is paused. ${n} follows a gentle 4-week rhythm and keeps you company. Ask for a cozy day whenever you need one.`:`No period logged yet, so ${n} follows a gentle 4-week rhythm. Log a period when it comes, or ask for a cozy day whenever you need one.`}
+ else if(i.rhythm){h=md==='preg'?'Pregnancy pause':PH[i.ph].mode;sub=md==='preg'?`Cycle tracking is paused. ${n} follows a gentle 4-week rhythm and keeps you company. Ask for a cozy day whenever you need one.`:`No period logged yet, so ${n} follows a gentle 4-week rhythm. Log a period when it comes.`}
  else{h=`Day ${i.day} · ${md==='bc'&&i.ph!=='period'?PH[i.ph==='late'?'lut':i.ph].mode:i.ph==='ovul'?ovn+' window':meta.name}`;
   if(i.ph==='period'){const r=i.P-i.day;sub=(r>0?`About ${r} more day${r>1?'s':''} of period`:'Last expected day of period')+` · next period likely ${pwin(i)}`}
   else if(i.until>0)sub=`Next period in about ${i.until} day${i.until>1?'s':''} · likely ${pwin(i)}`+(loose()?' · a rough guide':'');
@@ -999,7 +999,7 @@ function render(){
  else btns=`<button class="btn" data-act="start">${V===TODAY?'My period started today':'Period started this day'}</button>`;
  const real=i.ph==='period'&&!i.cozy,pill=md==='bc'?`<button class="btn ${(l.took||[]).includes('pill')?'':'alt'}" data-act="took" data-v="pill">${(l.took||[]).includes('pill')?'Pill taken ✓':'I took my pill'}</button>`:'';
  $('#trk').innerHTML=`<p class="lab">${md==='preg'?'Tracking paused':'Cycle · '+(i.ph==='none'||i.rhythm?'not started':'average '+i.L+' days')} <span class="modetag">${MODES[md].tag}</span></p><h2>${h}</h2><p class="sub">${sub}</p>${bar}${phs?`<div class="phs">${phs}</div>`:''}
-  <div class="row">${btns}${pill}${real?'':`<button class="btn alt" data-act="cozyday">${S.cozy[V]?'Undo cozy day':'I need a cozy day'}</button>`}${md==='preg'?'':'<button class="btn alt" data-act="pedit">Edit period dates</button>'}</div>
+  <div class="row">${btns}${pill}${md!=='preg'&&!S.cozy[V]?'':`<button class="btn alt" data-act="cozyday">${S.cozy[V]?'Undo cozy day':'I need a cozy day'}</button>`}${md==='preg'?'':'<button class="btn alt" data-act="pedit">Edit period dates</button>'}</div>
   <p class="fine">Predictions are estimates from your logged cycles, not medical advice or birth control. History and patterns are in the Cycle tab.</p>
   <div class="row"><button class="btn alt sm" data-act="reset">${resetArm?'Tap again to erase everything':'Start over'}</button></div>`;
  /* log */
@@ -1031,7 +1031,7 @@ function render(){
    <p class="hint">Use the buttons under the picture to care for ${n}. Each one checks in on you too. Petting and a soak at the hot spring add comfort.</p>
    ${(S.self[V]||[]).length?`<p class="done">You looked after yourself ${(S.self[V]||[]).length} time${(S.self[V]||[]).length>1?'s':''} today</p>`:''}
    ${!afford({honey:1})&&!afford({wool:1})&&!afford({berries:2})?`<p class="tip">The pantry is empty. That's fine: cuddles are free, and friends can send care packages.</p>`:''}
-   ${gd?'<p class="done">Today\'s gift is opened</p>':`<div class="row"><span class="hint">There's a gift in the room for ${n}${i.day===i.P?', with a bonus for the last day':''}.</span><button class="btn sm alt" data-act="gift">${ic('gift')}Open it here</button></div>`}
+   ${i.cozy?'':gd?'<p class="done">Today\'s gift is opened</p>':`<div class="row"><span class="hint">There's a gift in the room for ${n}${i.day===i.P?', with a bonus for the last day':''}.</span><button class="btn sm alt" data-act="gift">${ic('gift')}Open it here</button></div>`}
    ${visitDay(i)?`<div class="visit"><img src="${crURL(FR[1].g,{mood:'happy'})}" alt=""><div><b>Juno's moonling came to visit</b><p class="hint">It brought a blanket for ${n}.</p>${S.thanked[V]?'<p class="done">You said thank you</p>':'<button class="btn sm" data-act="thank">Say thank you</button>'}</div></div>`:''}`;
  }else if(i.ph==='none')cc=`<h3>Waiting</h3><p class="hint">Log a period start and ${n} will begin following your cycle.</p>${resRow}`;
  else{
@@ -1217,7 +1217,7 @@ const ACT={
  give:v=>{const fr=ALLF().find(f=>f.id===v);if(!fr||!fr.wish||!afford({[fr.wish]:1}))return;pay({[fr.wish]:1});S.gave[V]=[...(S.gave[V]||[]),v];gain({petals:2});if(fr.real)sbSend(v,'gift',fr.wish);toast(fr.name+' got 1 '+fr.wish+'. +2 petals')},
  sym:v=>{const l=log(V);S.logs[V]={...l,sym:l.sym.includes(v)?l.sym.filter(s=>s!==v):[...l.sym,v]}},
  care:v=>{if(!afford(CARE[v].cost))return;ASK=v},
- gift:()=>{const i=info(V),g=GIFTS[(i.day-1)%GIFTS.length];let msg;
+ gift:()=>{if(info(V).cozy||S.gifts[V])return;const i=info(V),g=GIFTS[(i.day-1)%GIFTS.length];let msg;
   if(g.o&&!S.outfits.includes(g.o)){S.outfits.push(g.o);msg='New outfit: '+OUTFITS[g.o].name}
   else{const r=g.r||{petals:2};gain(r);msg='Gift: '+costTxt(r)}
   if(i.day===i.P){gain({petals:3});msg+=' + 3 bonus petals'}S.gifts[V]=1;toast(msg)},
