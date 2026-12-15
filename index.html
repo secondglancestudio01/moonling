@@ -766,6 +766,8 @@ function drawCr(g,o,x,y){const fx=g.fx,t=REDUCE?0:tick,pet=o.pet;
  if(fx==='glow'&&t%8<4)[[x-1,y+4],[x+16,y+9]].forEach(([a,d])=>rect(a,d,1,1,'#fff6c2'));
  if(pet&&(fx||g.pal>=SHINY))for(let k=0;k<7;k++){const an=k*0.9+t*.35,r=10+(t+k)%3,sx=x+8+Math.round(Math.cos(an)*r),sy=y+10+Math.round(Math.sin(an)*r*.85),c=['#fff6c2','#ffd23f','#ffffff'][k%3];
   if((t+k)%3)rect(sx,sy,1,1,c);else{rect(sx,sy-1,1,3,c);rect(sx-1,sy,3,1,c)}}}
+const giftWaiting=()=>S.creature&&!S.gifts[V]&&info(V).ph==='period'&&!locked(here)&&!DECO;
+const giftPos=()=>{const P=PLACES[here],[x,y]=P.pos,f=invited(here);let gx=f?x-11:x+18;if(gx>55)gx=x-11;if(gx<1)gx=x+18;return[Math.max(1,Math.min(55,gx)),Math.min(39,y+8)]};
 function draw(){
  if(!PLACES[here])here='bedroom';
  const i=info(V),l=log(V),c=SC[i.ph],b=frame,P=PLACES[here];
@@ -779,6 +781,7 @@ function draw(){
   const [x,y]=P.pos,bob=b&&!REDUCE?1:0;
   drawCr(S.creature.g,{mood:mood(i,l),blanket:here==='bedroom'&&(S.care[V]||[]).includes('blanket'),outfit:S.wear,stage:stage(),pet:Date.now()<petUntil},x,y+bob);
   const f=invited(here);if(f&&P.fpos)drawCr(f.g,{mood:'happy'},P.fpos[0],P.fpos[1]+(bob?0:1));
+  if(giftWaiting()){const [gx,gy]=giftPos(),hop=b&&!REDUCE?-1:0;rect(gx+1,gy+8,7,1,'rgba(0,0,0,.25)');iconPx('gift').forEach(([a,d,col])=>rect(gx+a,gy+d+hop,1,1,col));if(b)[[gx-2,gy+1],[gx+9,gy+3]].forEach(([a,d])=>{rect(a,d-1,1,3,'#fff6c2');rect(a-1,d,3,1,'#fff6c2')})}
   if(P.fg)P.fg(i,l,b);
   if(S.creature.g.pal>=SHINY&&!S.creature.g.fx&&!b)[[x-2,y+5],[x+16,y+7],[x+1,y-1]].forEach(([a,d])=>{rect(a,d-1,1,3,'#ffd23f');rect(a-1,d,3,1,'#ffd23f')});
   if(i.ph==='ovul'&&b&&here==='bedroom')[[21,29],[41,27],[19,38]].forEach(([a,d])=>{rect(a,d-1,1,3,'#fff6c2');rect(a-1,d,3,1,'#fff6c2')});
@@ -966,7 +969,7 @@ function render(){
   if(S.creature&&i.ph==='period'){const hc=hearts(V),done=S.care[V]||[],gd=S.gifts[V];
    q=`<div class="qh"><span>Comfort</span><span aria-label="Comfort ${hc} of 3">${[0,1,2].map(k=>`<img src="${icURL('heart',k<hc?{}:{r:'#d9c3d0'})}" alt="">`).join('')}</span></div>
    ${ASK?(()=>{const c=CARE[ASK];return`<div class="ask"><p><b>${c.n} for ${n}</b></p><p>${ASK==='cuddle'?'<span class="breath" aria-hidden="true"></span>':''}${c.q.replace('{n}',n)}</p><div class="row"><button class="btn sm" data-act="careDo" data-v="${ASK}:y">${c.y}</button>${c.w?`<button class="btn sm" data-act="careDo" data-v="${ASK}:w">${c.w}</button>`:''}<button class="btn sm alt" data-act="careDo" data-v="${ASK}:s">Skip</button></div></div>`})():
-   `<div class="qr">${Object.entries(CARE).map(([k,c])=>`<button class="btn ${k==='cuddle'?'alt':''}" data-act="care" data-v="${k}" ${done.includes(k)||!afford(c.cost)?'disabled':''}>${ic(c.ic)}${c.n}<small>${done.includes(k)?'done':costTxt(c.cost)}</small></button>`).join('')}<button class="btn alt" data-act="gift" ${gd?'disabled':''}>${ic('gift')}Gift<small>${gd?'opened':'open'}</small></button></div>
+   `<div class="qr">${Object.entries(CARE).map(([k,c])=>`<button class="btn ${k==='cuddle'?'alt':''}" data-act="care" data-v="${k}" ${done.includes(k)||!afford(c.cost)?'disabled':''}>${ic(c.ic)}${c.n}<small>${done.includes(k)?'done':costTxt(c.cost)}</small></button>`).join('')}</div>${gd?'':`<p class="hint" style="margin-top:6px">${ic('gift')} A little gift is waiting in the room. Tap it to open.</p>`}
    <div class="qh"><span>Cozy time · ${i.cozy?'for your cozy day':'only during your period'}</span></div>
    <div class="qr">${[['stars','Stargaze','star'],['knit','Knit','wool'],['fort','Blanket fort','house']].map(([k,t,icn])=>`<button class="btn ${ACTV===k?'':'alt'}" data-act="cozy" data-v="${k}">${icn==='star'?`<img class="ic" src="${icURL('poster')}" alt="">`:ic(icn)}${t}<small>${did(V,k)?'done today':'open'}</small></button>`).join('')}</div>`}`}
   else if(S.creature&&i.ph!=='none'){const y=gatherYield(i);
@@ -1028,7 +1031,7 @@ function render(){
    <p class="hint">Use the buttons under the picture to care for ${n}. Each one checks in on you too. Petting and a soak at the hot spring add comfort.</p>
    ${(S.self[V]||[]).length?`<p class="done">You looked after yourself ${(S.self[V]||[]).length} time${(S.self[V]||[]).length>1?'s':''} today</p>`:''}
    ${!afford({honey:1})&&!afford({wool:1})&&!afford({berries:2})?`<p class="tip">The pantry is empty. That's fine: cuddles are free, and friends can send care packages.</p>`:''}
-   <div class="row"><button class="btn alt" data-act="gift" ${gd?'disabled':''}>${ic('gift')}${gd?'Gift opened':'Open today\'s gift'}</button>${i.day===i.P&&!gd?'<span class="done">Last day: bonus gift</span>':''}</div>
+   ${gd?'<p class="done">Today\'s gift is opened</p>':`<div class="row"><span class="hint">There's a gift in the room for ${n}${i.day===i.P?', with a bonus for the last day':''}.</span><button class="btn sm alt" data-act="gift">${ic('gift')}Open it here</button></div>`}
    ${visitDay(i)?`<div class="visit"><img src="${crURL(FR[1].g,{mood:'happy'})}" alt=""><div><b>Juno's moonling came to visit</b><p class="hint">It brought a blanket for ${n}.</p>${S.thanked[V]?'<p class="done">You said thank you</p>':'<button class="btn sm" data-act="thank">Say thank you</button>'}</div></div>`:''}`;
  }else if(i.ph==='none')cc=`<h3>Waiting</h3><p class="hint">Log a period start and ${n} will begin following your cycle.</p>${resRow}`;
  else{
@@ -1272,8 +1275,11 @@ const ACT={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act;if(a!=='reset')resetArm=false;if(a!=='care'&&a!=='careDo')ASK=null;if(['to','go','visit','build','deco','decoGo','toTea','prev','next','today','day'].includes(a))ACTV=null;ACT[a](b.dataset.v);save();render()});
 
 /* petting */
-$('#scene').addEventListener('click',()=>{
- if(!S.creature||DECO||locked(here))return;const [x,y]=PLACES[here].pos;
+$('#scene').addEventListener('click',e=>{
+ if(!S.creature||DECO||locked(here))return;
+ if(giftWaiting()){const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*64,py=(e.clientY-r.top)/r.height*48,[gx,gy]=giftPos();
+  if(px>=gx-3&&px<=gx+11&&py>=gy-3&&py<=gy+11){for(let k=0;k<10;k++)parts.push({x:gx+rnd(10)-1,y:gy+rnd(8)-2,l:8+rnd(8),s:1});ASK=null;ACT.gift();save();render();if(REDUCE)setTimeout(()=>{parts.length=0;draw()},1000);return}}
+ const [x,y]=PLACES[here].pos;
  for(let k=0;k<3;k++)parts.push({x:x+2+k*4+rnd(3),y:y+2-rnd(4),l:10+rnd(5)});
  if(rar(S.creature.g))for(let k=0;k<8;k++)parts.push({x:x-2+rnd(20),y:y+rnd(16),l:6+rnd(8),s:1});
  petUntil=Date.now()+1600;
