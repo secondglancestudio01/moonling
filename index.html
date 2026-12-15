@@ -337,6 +337,7 @@ input[type=date]{min-height:48px;border-radius:12px;border:2px solid var(--line)
 </section>
 <section class="band">
  <div class="wrap grid">
+  <div class="card" id="remask" hidden></div>
   <div class="card" id="logc"></div>
   <div class="card" id="carec"></div>
   <div class="card" id="calc"></div>
@@ -362,6 +363,23 @@ const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
 const diff=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
 const fmt=(s,o={weekday:'short',day:'numeric',month:'short'})=>pd(s).toLocaleDateString('en-GB',o);
 const TODAY=ds(new Date());
+setInterval(()=>{if(ds(new Date())!==TODAY){if(!ONB)location.reload();return}if(S.trip&&!S.trip.seen&&tripBack()){S.trip.seen=1;render();return}document.querySelectorAll('.cd').forEach(e=>e.textContent=fmtLeft(e.dataset.to?e.dataset.to-Date.now():untilMidnight()))},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ds(new Date())!==TODAY&&!ONB)location.reload()});
+/* time left until tomorrow, when the moonling can gather again */
+const untilMidnight=()=>{const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);return m-n};
+const fmtLeft=ms=>{const m=Math.max(1,Math.ceil(ms/60000)),h=Math.floor(m/60);return h?h+' h '+String(m%60).padStart(2,'0')+' min':m+' min'};
+/* gathering trips take time; sometimes there's a find, sometimes a little mishap */
+const FINDS=[{t:'found a wild apple tree',r:{fruit:2}},{t:'met a friendly bee who shared some honey',r:{honey:2}},{t:'found a patch of extra-soft wool',r:{wool:2}},{t:'helped a lost snail home and got a petal',r:{petals:2}}];
+const MISHAPS=['slipped on a mossy rock and scraped its paw','got a thorn in its paw in the bramble patch','tumbled down a little hill and bumped its knee'];
+const HEAL={bandage:{n:'Bandage',ic:'wool',cost:{wool:1},m:'You wrapped {n}\'s paw. It already feels safer.'},snack:{n:'Healing snack',ic:'berries',cost:{berries:1},m:'{n} munches slowly and feels a little stronger.'},rest:{n:'Rest together',ic:'heart',cost:{},m:'You both take it easy for a bit. {n} snuggles in.'}};
+const HEALN=3,HEALDAYS=2;
+const tripEnd=()=>S.trip?S.trip.t0+S.trip.ms:0;
+const away=()=>!!S.trip&&V===TODAY&&Date.now()<tripEnd();
+const tripBack=()=>!!S.trip&&Date.now()>=tripEnd();
+const hurt=()=>!!S.hurt&&V>=S.hurt.since;
+const healDone=()=>S.hurt?Object.values(S.hurt.did||{}).reduce((a,b)=>a+b.length,0):0;
+const checkHeal=()=>{if(S.hurt&&(healDone()>=HEALN||diff(TODAY,S.hurt.since)>=HEALDAYS)){const n=NAME();S.hurt=null;save();setTimeout(()=>toast(n+' is all better! Thank you for looking after it.'),300)}};
+const nextGather=()=>{if(V!==TODAY)return'';const t=info(add(TODAY,1));if(t.ph==='period'&&!t.cozy)return'Next trip after your period';return`Rested again in <span class="cd">${fmtLeft(untilMidnight())}</span>`};
 const KEY='moonling-proto-1';
 const rnd=n=>Math.floor(Math.random()*n);
 function rg(){const r=Math.random(),g={pal:rnd(10),ears:rnd(8),pat:rnd(7),shape:rnd(4)};
@@ -561,6 +579,58 @@ const fmtCode=c=>c?c.slice(0,4)+'-'+c.slice(4):'';
 function realFriends(){return FRR.map(p=>({id:p.id,real:true,name:(p.mname||'A moonling').slice(0,24),g:safeG(p.look),ph:['period','foll','ovul','lut'].includes(p.mode)?p.mode:null,
  decor:Array.isArray(p.decor)?p.decor.filter(x=>typeof x==='string'):[],wish:['berries','wool','honey'].includes(p.wish)?p.wish:null,stage:cInt(p.stage,0,2),wear:typeof p.wear==='string'&&OUTFITS[p.wear]?p.wear:undefined}))}
 const ONLINE=!!SB.url&&!window.claude; /* the home-screen app: real friends only, no examples */
+/* ---- reminders (phone notifications, sent by the Moonling server) ---- */
+const REM_READY=false; /* switched on once the Supabase sender is set up */
+const VAPID='BKDIfc3WI5rjusjLBER08qwL9SJ35SrCDBRsVSVXZWzYdmDS9Cck6iiT9RkQoaRo8MKAwRIoyJwUUAoweDVd6n0';
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushAPI=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const pushOK=()=>REM_READY&&ONLINE&&pushAPI()&&(!IOS||STANDALONE);
+const rem=()=>({on:false,time:'19:00',period:false,gifts:true,...(S.rem||{})});
+let REMST='',lastRem='',remT=0;
+const HELLO=['{n} misses you. Come say hi.','{n} saved you a spot on the blanket.','{n} is wondering how your day went.','{n} found something shiny and wants to show you.','A quiet evening at home. {n} would love some company.','{n} is waiting by the window for you.','{n} made tea. Want some?'];
+const b64u=t=>{const p='='.repeat((4-t.length%4)%4),r=atob((t+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+const remSoon=()=>{clearTimeout(remT);remT=setTimeout(remSchedule,1500)};
+async function remSchedule(){const R=rem();if(!REM_READY||!R.on||!SBC||!ME||!S.creature)return;
+ const [hh,mm]=R.time.split(':').map(Number),n=NAME(),out=[];
+ const at=day=>{const d=pd(day);d.setHours(hh||19,mm||0,0,0);return d.toISOString()};
+ /* today is skipped: opening the app counts as a visit */
+ for(let k=1;k<=10;k++){const day=add(TODAY,k);out.push({send_at:at(day),title:'Moonling',body:HELLO[(diff(day,'2026-01-01')%HELLO.length+HELLO.length)%HELLO.length].replace('{n}',n),tag:'hello'})}
+ if(R.period&&S.mode!=='preg'){const i0=info0(TODAY);if(i0.next){const pre=add(i0.next,-1);if(pre>TODAY&&diff(pre,TODAY)<=12)out.push({send_at:at(pre),title:'Moonling',body:`Your period may start tomorrow. ${n} has the hot water bottle ready.`,tag:'period'})}}
+ if(S.trip&&tripEnd()>Date.now()+60000)out.push({send_at:new Date(tripEnd()).toISOString(),title:'Moonling',body:`${n} is back from gathering. Come see what it found!`,tag:'trip'});
+ const key=JSON.stringify(out);if(key===lastRem)return;
+ const d=await SBC.from('nudges').delete().eq('user_id',ME).eq('sent',false).neq('tag','gift');if(d.error)return;
+ const r=await SBC.from('nudges').insert(out);if(!r.error)lastRem=key}
+async function remOn(){REMST='working';softRender();
+ try{const perm=await Notification.requestPermission(); /* must come first: phones only ask right after a tap */
+  if(perm!=='granted'){REMST=perm==='denied'?'denied':'';render();return}
+  if(!SBC||!ME)await sbInit();if(!SBC||!ME)throw new Error('offline');
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+  const j=sub.toJSON();await SBC.from('push_subs').delete().eq('user_id',ME);
+  const r=await SBC.from('push_subs').insert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,gifts:rem().gifts});if(r.error)throw r.error;
+  S.rem={...rem(),on:true};S.remAsk=1;lastRem='';save();await remSchedule();REMST='';toast(NAME()+' will say hi in the evenings')}
+ catch(e){REMST='error'}render()}
+async function remOff(silent){try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&reg.pushManager&&await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}catch(e){}
+ if(SBC&&ME){await SBC.from('nudges').delete().eq('user_id',ME).eq('sent',false);await SBC.from('push_subs').delete().eq('user_id',ME)}
+ lastRem='';if(!silent){S.rem={...rem(),on:false};save();render()}}
+function healRow(n){const did=S.hurt.did[TODAY]||[],dn=healDone(),today=V===TODAY;
+ return`<div class="qh"><span>Healing · ${dn} of ${HEALN} care moments</span></div><div class="qr">${Object.entries(HEAL).map(([k,h])=>`<button class="btn ${k==='rest'?'alt':''}" data-act="heal" data-v="${k}" ${!today||did.includes(k)||!afford(h.cost)?'disabled':''}>${ic(h.ic)}${h.n}<small>${did.includes(k)?'done today':costTxt(h.cost)}</small></button>`).join('')}</div>
+ <p class="hint" style="margin-top:6px">${n} can't go gathering until it heals. It will be better after ${HEALN} care moments, or in ${HEALDAYS} days on its own.</p>`}
+function remCard(){if(!ONLINE||!REM_READY)return'';const R=rem(),n=NAME();
+ let b;
+ if(!pushAPI()||(IOS&&!STANDALONE))b=IOS&&!STANDALONE?`<p class="hint">To get reminders on iPhone, add Moonling to your Home Screen first (Share, then Add to Home Screen) and open it from the icon.</p>`:`<p class="hint">This browser can't show reminders.</p>`;
+ else if(R.on&&Notification.permission==='denied')b=`<p class="hint">Notifications are blocked for Moonling. Turn them on in your phone's Settings, then come back.</p><div class="row"><button class="btn sm alt" data-act="remoff">Turn off reminders</button></div>`;
+ else if(!R.on)b=`<p class="hint">${n} can send you a gentle hello in the evening, and let you know when a friend sends a gift.</p>
+   ${REMST==='denied'?`<p class="tip">Notifications are blocked. Turn them on for Moonling in your phone's Settings, then try again.</p>`:REMST==='error'?`<p class="tip">That didn't work. Check your internet connection and try again.</p>`:''}
+   <div class="row"><button class="btn sm" data-act="remon" ${REMST==='working'?'disabled':''}>${REMST==='working'?'Turning on…':'Turn on reminders'}</button></div>`;
+ else b=`<div class="row" style="justify-content:space-between"><label for="remtime">Evening hello at</label><input type="time" id="remtime" value="${R.time}" style="min-height:44px;font:inherit;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);padding:0 10px"></div>
+   <p class="fine">Only on days you haven't opened Moonling yet.</p>
+   <label class="sw"><input type="checkbox" id="remgift" ${R.gifts?'checked':''}> When a friend sends a gift</label>
+   <label class="sw"><input type="checkbox" id="remper" ${R.period?'checked':''}> The day before my period might start</label>
+   <p class="fine">${R.period?'This one reveals a date: its text and time wait on the Moonling server until it is sent, then they are deleted.':'Reminders never mention your cycle unless you turn this on.'}</p>
+   <div class="row"><button class="btn sm alt" data-act="remoff">Turn off reminders</button></div>`;
+ return`<div class="card"><h3>Reminders</h3>${b}</div>`}
 const ALLF=()=>{const r=realFriends();return r.length||ONLINE?r:FR};
 const hasReal=()=>FRR.length>0;
 function softRender(){if(VIEW==='friends'&&document.activeElement?.id!=='fcode')renderFriends(NAME());renderTabs()}
@@ -572,7 +642,7 @@ async function sbInit(){if(!SB.url||!SB.key||window.claude||SBC)return;SBST='con
   ME=session.user.id;
   await SBC.from('profiles').upsert({id:ME},{onConflict:'id',ignoreDuplicates:true}).then(()=>{},()=>{});
   const me=await SBC.from('profiles').select('code').eq('id',ME).single();if(me.error)throw me.error;MYCODE=me.data.code;
-  lastProf='';await sbProfile();await sbRefresh();SBST='on'}
+  lastProf='';await sbProfile();await sbRefresh();SBST='on';remSoon()}
  catch(e){console.warn('friends offline',e);SBST='err';SBC=null}
  softRender()}
 function profDoc(){const i=info(TODAY);const ph=i.ph==='late'?'lut':i.ph;
@@ -603,7 +673,7 @@ const norm=s=>({tips:{},mode:'regular',cozy:{},usualP:null,usualL:null,anchor:nu
 let S,V=TODAY,CM=TODAY.slice(0,8)+'01',here='bedroom',frame=0,cracks=0,resetArm=false;
 const blank=()=>({...fresh(),starts:[],lens:{},logs:{},built:[],rooms:['bedroom'],decor:[],plots:[null,null,null,null],trees:[null,null],res:{berries:6,wool:3,honey:3,fruit:0,petals:3}});
 const load=()=>{try{const j=JSON.parse(localStorage.getItem(KEY));return j&&j.v===1?j:null}catch(e){return null}};
-const save=()=>{if(ONB)return;sbProfileSoon();/* nothing is kept until setup is finished, so setup shows again if the app is closed early */try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{if(ONB)return;sbProfileSoon();if(S.rem&&S.rem.on)remSoon();/* nothing is kept until setup is finished, so setup shows again if the app is closed early */try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ---------- cycle maths ---------- */
 const sorted=()=>[...S.starts].sort();
@@ -779,8 +849,10 @@ function draw(){
  if(room){inRoom(here).filter(k=>!front(k)).forEach(k=>decoPx(k,c));if(P.dim&&i.ph==='period')rect(0,0,64,48,P.dim)}
  if(S.creature){
   const [x,y]=P.pos,bob=b&&!REDUCE?1:0;
-  drawCr(S.creature.g,{mood:mood(i,l),blanket:here==='bedroom'&&(S.care[V]||[]).includes('blanket'),outfit:S.wear,stage:stage(),pet:Date.now()<petUntil},x,y+bob);
+  if(!away())drawCr(S.creature.g,{mood:hurt()?'low':mood(i,l),blanket:here==='bedroom'&&(S.care[V]||[]).includes('blanket'),outfit:S.wear,stage:stage(),pet:Date.now()<petUntil},x,y+bob);
   const f=invited(here);if(f&&P.fpos)drawCr(f.g,{mood:'happy'},P.fpos[0],P.fpos[1]+(bob?0:1));
+  if(hurt()&&!away()){const [hx,hy]=[x+11,y+10+bob];rect(hx,hy,4,3,'#fff6e8');rect(hx+1,hy+1,2,1,'#f07a9a');rect(hx,hy,4,1,'#e8d8c8')}
+  if(away()){/* a little note left behind */rect(x+5,y+11,7,6,'#5a3a2a');rect(x+6,y+12,5,4,'#fff6e8');rect(x+7,y+13,3,1,'#b8a8b8');rect(x+7,y+15,2,1,'#b8a8b8');rect(x+10,y+11,1,1,'#f07a9a')}
   if(giftWaiting()){const [gx,gy]=giftPos(),hop=b&&!REDUCE?-1:0;rect(gx+1,gy+8,7,1,'rgba(0,0,0,.25)');iconPx('gift').forEach(([a,d,col])=>rect(gx+a,gy+d+hop,1,1,col));if(b)[[gx-2,gy+1],[gx+9,gy+3]].forEach(([a,d])=>{rect(a,d-1,1,3,'#fff6c2');rect(a-1,d,3,1,'#fff6c2')})}
   if(P.fg)P.fg(i,l,b);
   if(S.creature.g.pal>=SHINY&&!S.creature.g.fx&&!b)[[x-2,y+5],[x+16,y+7],[x+1,y-1]].forEach(([a,d])=>{rect(a,d-1,1,3,'#ffd23f');rect(a-1,d,3,1,'#ffd23f')});
@@ -945,7 +1017,7 @@ function savePdays(set){const days=[...set].sort(),runs=[];
 function recap(i,n){if(i.rhythm||i.ph!=='foll'||i.day>i.P+3)return'';let care=0,self=0,gift=0,cozy=0;
  for(let k=0;k<i.P;k++){const d=add(i.last,k);care+=(S.care[d]||[]).length+(S.petted[d]?1:0)+(S.soaked[d]?1:0);self+=(S.self[d]||[]).length;gift+=S.gifts[d]?1:0;if(hearts(d)>=3)cozy++}
  return`<div class="recap"><p class="px" style="font-size:20px">Period recap</p><p>${n} looked after you for ${i.P} days: ${care} care moment${care===1?'':'s'}, ${self} self-care check-in${self===1?'':'s'}, ${gift} gift${gift===1?'':'s'} opened${cozy?`, and ${cozy} fully cozy day${cozy===1?'':'s'}`:''}.</p><p class="hint">However it went, you got through it. ${n} is ready to gather again.</p></div>`}
-function render(){
+function render(){if(!ONB&&S.hurt)checkHeal();
  if(!places().includes(here))here='bedroom';
  if(DECO&&(!ROOMS.includes(here)||locked(here)||!S.creature))DECO=false;
  if(ACTV&&(!S.creature||info(V).ph!=='period'))ACTV=null;
@@ -963,7 +1035,7 @@ function render(){
   lut:i.day>i.L-4?`${n} is a bit grumpy and slowing down. Time to stock the den.`:`${n} is getting the den ready for next period.`,
   late:`${n} is waiting with the blankets ready. Periods are often a little late.`,none:`Log your period so ${n} can follow your cycle.`};
   const sv=S.found[V]&&SOUV.find(x=>x.k===S.found[V]);
-  $('#bubble').textContent=!S.creature?'Tap the egg to meet your moonling.':f?`${f.name}${f.real?'':'\'s moonling'} came along. ${n} is so happy!`:sv?`${n} ${sv.t}! It's in your souvenir book.`:lines[i.ph]}
+  $('#bubble').textContent=!S.creature?'Tap the egg to meet your moonling.':away()?`${n} is out gathering with its little basket. Back in about ${fmtLeft(tripEnd()-Date.now())}.`:V===TODAY&&tripBack()?`${n} is back from gathering! Tap the button below to see what it found.`:hurt()?`${n} ${S.hurt.why||'hurt itself'} and needs some extra care to heal.`:f?`${f.name}${f.real?'':'\'s moonling'} came along. ${n} is so happy!`:sv?`${n} ${sv.t}! It's in your souvenir book.`:lines[i.ph]}
  $('#placec').innerHTML=placePanel(i);$('#placec').hidden=!S.creature;
  {let q='';
   if(S.creature&&i.ph==='period'){const hc=hearts(V),done=S.care[V]||[],gd=S.gifts[V];
@@ -973,7 +1045,8 @@ function render(){
    <div class="qh"><span>Cozy time · ${i.cozy?'for your cozy day':'only during your period'}</span></div>
    <div class="qr">${[['stars','Stargaze','star'],['knit','Knit','wool'],['fort','Blanket fort','house']].map(([k,t,icn])=>`<button class="btn ${ACTV===k?'':'alt'}" data-act="cozy" data-v="${k}">${icn==='star'?`<img class="ic" src="${icURL('poster')}" alt="">`:ic(icn)}${t}<small>${did(V,k)?'done today':'open'}</small></button>`).join('')}</div>`}`}
   else if(S.creature&&i.ph!=='none'){const y=gatherYield(i);
-   q=`<div class="qr"><button class="btn" data-act="gather" ${S.gathered[V]?'disabled':''}>${ic('berries')}${S.gathered[V]?'Back from gathering':'Send '+n+' to gather'}<small>${costTxt(y)}</small></button></div>`}
+   q=V===TODAY&&S.trip?(tripBack()?`<div class="qr"><button class="btn" data-act="tripdone">${ic('berries')}${n} is back!<small>See what it found</small></button></div>`:`<div class="qr"><button class="btn" disabled>${ic('berries')}Out gathering<small>Back in <span class="cd" data-to="${tripEnd()}">${fmtLeft(tripEnd()-Date.now())}</span></small></button></div>`)
+    :hurt()?healRow(n):`<div class="qr"><button class="btn" data-act="gather" ${S.gathered[V]||V!==TODAY?'disabled':''}>${ic('berries')}${S.gathered[V]?'Back from gathering':'Send '+n+' to gather'}<small>${S.gathered[V]&&V===TODAY?nextGather():V!==TODAY?'only today':costTxt(y)+' · about 1 h'}</small></button></div>`}
   if(DECO)q='';$('#quick').innerHTML=q;$('#quick').hidden=!q}
  /* tracker */
  let h,sub;
@@ -1009,6 +1082,8 @@ function render(){
  const sumItems=[l.flow&&l.flow!=='none'?cap(l.flow)+' flow':'',l.mood&&MOODS[l.mood]?MOODS[l.mood]:'',...l.sym.map(x=>SYM[x]),l.energy?{low:'Low',medium:'Okay',high:'High'}[l.energy]+' energy':'',l.sleep?cap(l.sleep)+' sleep':'',...(l.took||[]).map(x=>TOOK[x]),l.note?'Note':''].filter(Boolean);
  const day=V===TODAY?'Today':fmt(V);
  const head=`<div class="loghead"><div><h3>How are you feeling?</h3>${LOGOPEN?`<p class="hint">${day} · your moonling reacts to what you log</p>`:sumItems.length?`<div class="logsum" aria-label="Logged ${day.toLowerCase()}">${sumItems.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:`<p class="hint">${day} · nothing logged yet</p>`}</div><button class="btn sm ${LOGOPEN?'alt':''}" data-act="logopen" aria-expanded="${LOGOPEN}">${LOGOPEN?'Done':sumItems.length?'Edit':'Log'}</button></div>`;
+ {const ra=$('#remask'),show=pushOK()&&S.creature&&!rem().on&&!S.remAsk&&V===TODAY;ra.hidden=!show;
+  if(show)ra.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><p style="margin:0;flex:1 1 180px">Want ${esc(n)} to remind you to visit? A gentle hello in the evening, nothing about your cycle.</p><div class="row"><button class="btn sm" data-act="remon" ${REMST==='working'?'disabled':''}>Turn on</button><button class="btn sm alt" data-act="remno">No thanks</button></div></div>${REMST==='denied'?`<p class="tip">Notifications are blocked. You can turn them on later in your phone's Settings.</p>`:REMST==='error'?`<p class="tip">That didn't work. Try again later from the Cycle tab.</p>`:''}`}
  $('#logc').innerHTML=!LOGOPEN?head+(tl.length?`<div class="tip">${tl[0]}</div>`:''):`${head}
   ${one('Flow','flow',['none','spotting','light','medium','heavy'].map(f=>[f,cap(f)]))}
   ${S.track.mood?one('Mood','mood',Object.entries(MOODS)):''}
@@ -1037,7 +1112,9 @@ function render(){
  else{
   const y=gatherYield(i),ready=Math.round(Object.entries(NEED).reduce((a,[k,v])=>a+Math.min(1,S.res[k]/v),0)/Object.keys(NEED).length*100);
   cc=`${recap(i,n)}<h3>${PH[i.ph].mode}</h3><p class="hint">${i.ph==='ovul'?n+' has the most energy now and gathers the most.':i.ph==='foll'?n+' is feeling better. Gather a little and build something.':n+' is stocking up for your next period.'}</p>${resRow}
-   <div class="row"><button class="btn" data-act="gather" ${S.gathered[V]?'disabled':''}>${ic('berries')}${S.gathered[V]?'Back from gathering':'Send '+n+' to gather'}</button><span class="hint">Brings ${costTxt(y)}</span></div>
+   ${V===TODAY&&S.trip?(tripBack()?`<div class="row"><button class="btn" data-act="tripdone">${ic('berries')}${n} is back! See what it found</button></div>`:`<p class="hint">${n} is out gathering. Back in <span class="cd" data-to="${tripEnd()}">${fmtLeft(tripEnd()-Date.now())}</span>. Trips take about an hour, longer if it finds something.</p>`)
+    :hurt()?`<p class="tip">${n} ${esc(S.hurt.why||'hurt itself')}. Use the healing buttons under the picture to look after it.</p>`
+    :`<div class="row"><button class="btn" data-act="gather" ${S.gathered[V]||V!==TODAY?'disabled':''}>${ic('berries')}${S.gathered[V]?'Back from gathering':'Send '+n+' to gather'}</button><span class="hint">${S.gathered[V]&&V===TODAY?nextGather()+'. One trip a day.':'Brings '+costTxt(y)+'. Takes about an hour.'}</span></div>`}
    <div><p class="hint">Pantry ready for next period · ${ready}%</p><div class="meter"><i style="width:${ready}%"></i></div></div>`}
  $('#carec').innerHTML=cc;
  /* calendar */
@@ -1119,6 +1196,7 @@ function renderCycle(n){
    ${S.mode==='preg'?'':`<div class="row" style="justify-content:space-between"><span>Usual period length</span><span class="stepper"><button class="nb" data-act="usual" data-v="P:-1" aria-label="Shorter">−</button><b>${S.usualP||5}</b><button class="nb" data-act="usual" data-v="P:1" aria-label="Longer">+</button></span></div>
    <div class="row" style="justify-content:space-between"><span>Usual cycle length</span><span class="stepper"><button class="nb" data-act="usual" data-v="L:-1" aria-label="Shorter">−</button><b>${S.usualL||28}</b><button class="nb" data-act="usual" data-v="L:1" aria-label="Longer">+</button></span></div>
    <p class="fine">Used until you've logged a few cycles. After that, Moonling learns from your own dates.</p>`}</div>
+  ${remCard()}
   <div class="card"><h3>Your data</h3><p class="hint">Your cycle data stays in this browser on this device. If you add friends, they only see your moonling, its outfit and its wish.</p>
    <div class="row"><button class="btn sm" data-act="sum">${SUM?'Hide summary':'Summary for a doctor'}</button><button class="btn sm alt" data-act="dl">Download my data</button></div>
    ${SUM?`<pre class="sum" id="sumt">${esc(summary())}</pre><div class="row"><button class="btn sm alt" data-act="sumcopy">Copy summary</button></div>`:''}
@@ -1201,6 +1279,9 @@ const ACT={
  lset:v=>{const[k,x]=v.split(':'),l=log(V);S.logs[V]={...l,[k]:l[k]===x&&k!=='flow'?undefined:x}},
  took:v=>{const l=log(V),t=l.took||[];S.logs[V]={...l,took:t.includes(v)?t.filter(x=>x!==v):[...t,v]}},
  tedit:()=>{TEDIT=!TEDIT},
+ remon:()=>{remOn()},
+ remoff:()=>{remOff()},
+ remno:()=>{S.remAsk=1;toast('No problem. You can turn reminders on in the Cycle tab.')},
  logopen:()=>{LOGOPEN=!LOGOPEN;if(!LOGOPEN)TEDIT=false},
  sum:()=>{SUM=!SUM},
  sumcopy:()=>{navigator.clipboard?.writeText(summary()).then(()=>toast('Summary copied'),()=>toast('Select the text to copy it'))},
@@ -1222,7 +1303,18 @@ const ACT={
   else{const r=g.r||{petals:2};gain(r);msg='Gift: '+costTxt(r)}
   if(i.day===i.P){gain({petals:3});msg+=' + 3 bonus petals'}S.gifts[V]=1;toast(msg)},
  thank:()=>{gain({wool:1,petals:1});S.thanked[V]=1;toast('Juno got your thanks. +1 wool, +1 petal')},
- gather:()=>{const y=gatherYield(info(V));gain(y);S.gathered[V]=1;const sv=SOUV.find(x=>!S.souv.includes(x.k));if(sv){S.souv.push(sv.k);S.found[V]=sv.k}else gain({petals:1});toast(NAME()+' brought back '+costTxt(y)+(sv?' and a '+sv.n.toLowerCase():' and a petal'))},
+ gather:()=>{if(V!==TODAY||S.trip||hurt()||S.gathered[V])return;const y=gatherYield(info(V)),n=NAME(),r=Math.random(),trips=S.trips||0;
+  const ev=trips>=2&&r<.12?'hurt':r<.4?'find':'calm';
+  const ms=(50+Math.floor(Math.random()*26)+(ev==='find'?20+Math.floor(Math.random()*21):ev==='hurt'?15:0))*60000;
+  S.trip={d:V,t0:Date.now(),ms,ev,y:ev==='hurt'?Object.fromEntries(Object.entries(y).map(([k,v])=>[k,Math.max(1,Math.ceil(v/2))])):y,
+   f:ev==='find'?Math.floor(Math.random()*FINDS.length):ev==='hurt'?Math.floor(Math.random()*MISHAPS.length):0};
+  S.gathered[V]=1;S.trips=trips+1;toast(n+' set off with a little basket. Back in about '+fmtLeft(ms)+'.')},
+ tripdone:()=>{const t=S.trip;if(!t||!tripBack())return;const n=NAME();gain(t.y);let msg=n+' brought back '+costTxt(t.y);
+  if(t.ev==='find'){const f=FINDS[t.f];gain(f.r);msg=n+' '+f.t+'! '+costTxt({...t.y,...Object.fromEntries(Object.entries(f.r).map(([k,v])=>[k,(t.y[k]||0)+v]))})}
+  const sv=SOUV.find(x=>!S.souv.includes(x.k));if(sv){S.souv.push(sv.k);S.found[TODAY]=sv.k}
+  if(t.ev==='hurt'){S.hurt={since:TODAY,did:{},why:MISHAPS[t.f]};msg=n+' '+MISHAPS[t.f]+'. It still brought back '+costTxt(t.y)+'. It needs some extra care to heal.'}
+  S.trip=null;toast(msg)},
+ heal:v=>{const h=HEAL[v];if(!S.hurt||!h||!afford(h.cost)||V!==TODAY)return;const did=S.hurt.did[TODAY]||[];if(did.includes(v))return;pay(h.cost);S.hurt.did[TODAY]=[...did,v];gain({petals:1});toast(h.m.replace('{n}',NAME())+' +1 petal');checkHeal()},
  build:v=>{const b=BUILD[v];if(!afford(b.cost))return;pay(b.cost);S.built.push(v);here=v;toast(b.n+' built! Have a look.')},
  upgrade:v=>{const r=v||ROOMS.find(x=>!S.rooms.includes(x));if(!r||S.rooms.includes(r)||!afford(UPG[r].cost))return;pay(UPG[r].cost);S.rooms.push(r);here=r;toast('New room: '+PLACE[r].n)},
  cozy:v=>{ACTV=v||null;SKY=0;if(v){here='bedroom';$('#placec').scrollIntoView({behavior:REDUCE?'auto':'smooth',block:'nearest'})}},
@@ -1271,7 +1363,7 @@ const ACT={
  unfriend:v=>{const f=realFriends().find(x=>x.id===v);if(!f||!SBC)return;if(!confirm('Remove '+f.name+' from your friends? You can add them again with their code.'))return;
   SBC.rpc('remove_friend',{other:v}).then(r=>{if(r.error){toast('Couldn\'t remove them. Try again.');return}FRR=FRR.filter(x=>x.id!==v);if(FV===v)FV=null;toast(f.name+' was removed');softRender()})},
  copy:()=>{navigator.clipboard?.writeText('MOON-4821').then(()=>toast('Friend code copied'),()=>toast('Your code is MOON-4821'))},
- reset:()=>{if(!resetArm){resetArm=true;return}resetArm=false;if(SBC&&ME){SBC.from('profiles').delete().eq('id',ME).then(()=>SBC.auth.signOut()).then(()=>{SBC=null;ME=null;FRR=[];RGIFTS=[];MYCODE='';SBST='off';sbInit()},()=>{})}S=norm(blank());ONB={step:0,P:5,L:28};cracks=0;here='bedroom';ASK=null;SUM=false;location.hash='home';setV(TODAY);$('#nameF').hidden=true;$('#reroll').hidden=false;$('#hTitle').textContent='An egg appeared!';$('#hText').textContent='Tap it to help it hatch. Every egg holds a different moonling.'}};
+ reset:()=>{if(!resetArm){resetArm=true;return}resetArm=false;if(SBC&&ME){remOff(true).then(()=>SBC.from('profiles').delete().eq('id',ME)).then(()=>SBC.auth.signOut()).then(()=>{SBC=null;ME=null;FRR=[];RGIFTS=[];MYCODE='';SBST='off';sbInit()},()=>{})}S=norm(blank());ONB={step:0,P:5,L:28};cracks=0;here='bedroom';ASK=null;SUM=false;location.hash='home';setV(TODAY);$('#nameF').hidden=true;$('#reroll').hidden=false;$('#hTitle').textContent='An egg appeared!';$('#hText').textContent='Tap it to help it hatch. Every egg holds a different moonling.'}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act;if(a!=='reset')resetArm=false;if(a!=='care'&&a!=='careDo')ASK=null;if(['to','go','visit','build','deco','decoGo','toTea','prev','next','today','day'].includes(a))ACTV=null;ACT[a](b.dataset.v);save();render()});
 
 /* petting */
@@ -1279,6 +1371,7 @@ $('#scene').addEventListener('click',e=>{
  if(!S.creature||DECO||locked(here))return;
  if(giftWaiting()){const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*64,py=(e.clientY-r.top)/r.height*48,[gx,gy]=giftPos();
   if(px>=gx-3&&px<=gx+11&&py>=gy-3&&py<=gy+11){for(let k=0;k<10;k++)parts.push({x:gx+rnd(10)-1,y:gy+rnd(8)-2,l:8+rnd(8),s:1});ASK=null;ACT.gift();save();render();if(REDUCE)setTimeout(()=>{parts.length=0;draw()},1000);return}}
+ if(away()){toast(NAME()+' is out gathering. Back in about '+fmtLeft(tripEnd()-Date.now())+'.');return}
  const [x,y]=PLACES[here].pos;
  for(let k=0;k<3;k++)parts.push({x:x+2+k*4+rnd(3),y:y+2-rnd(4),l:10+rnd(5)});
  if(rar(S.creature.g))for(let k=0;k<8;k++)parts.push({x:x-2+rnd(20),y:y+rnd(16),l:6+rnd(8),s:1});
@@ -1310,7 +1403,11 @@ $('#reroll').addEventListener('click',()=>{S.egg=rg();cracks=0;save();drawEgg();
 $('#nameF').addEventListener('submit',e=>{e.preventDefault();const nm=$('#hName').value.trim()||'Pip';S.creature={g:S.egg,name:nm,born:V};cracks=0;save();render();toast('Welcome home, '+nm+'!')});
 
 let tick=0;
-document.addEventListener('change',e=>{if(e.target.id==='share'){S.share=e.target.checked;save();render()}
+document.addEventListener('change',e=>{
+ if(e.target.id==='remtime'&&e.target.value){S.rem={...rem(),time:e.target.value};save();return}
+ if(e.target.id==='remper'){S.rem={...rem(),period:e.target.checked};save();render();return}
+ if(e.target.id==='remgift'){S.rem={...rem(),gifts:e.target.checked};save();if(SBC&&ME)SBC.from('push_subs').update({gifts:e.target.checked,updated_at:new Date().toISOString()}).eq('user_id',ME).then(()=>{},()=>{});return}
+if(e.target.id==='share'){S.share=e.target.checked;save();render()}
  else if(e.target.dataset.k){S.track={...S.track,[e.target.dataset.k]:e.target.checked};save();render()}});
 document.addEventListener('submit',e=>{if(e.target.id!=='addF')return;e.preventDefault();const code=FCODE.trim();if(!SBC||!code)return;
  if(code.replace('-','').toUpperCase()===MYCODE){toast('That\'s your own code. Ask your friend for theirs.');return}
