@@ -118,6 +118,10 @@ button,input{font:inherit}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:clamp(16px,2.2vw,24px);display:grid;gap:14px;align-content:start}
 .card h3{font-size:26px}
+.loghead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.loghead h3{font-size:22px}
+.logsum{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.logsum span{font-size:13px;padding:3px 9px;border-radius:999px;background:var(--chip,rgba(255,255,255,.08))}
 .hint{color:var(--soft);font-size:15px}
 .chip{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--chip);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -999,7 +1003,10 @@ function render(){
  const tips={cramps:'Cramps: a warm compress on your belly can help. '+n+' has a hot water bottle too.',tired:'Tired: rest counts as doing something today. '+n+' is napping with you.',low:'Low mood: be as gentle with yourself as you are with '+n+'.',cravings:'Cravings: a snack is fine. '+n+' is sharing one.',headache:'Headache: drink some water and dim the screen for a bit.',bloating:'Bloating: warm tea and loose clothes can help.',backache:'Back pain: a warm compress on your lower back can help.',breasts:'Tender breasts: a soft, supportive bra can feel better.',acne:'Acne: hormones shift through the cycle. Be gentle with your skin.',nausea:'Nausea: small sips of water and plain snacks can help.',flush:'Hot flashes: layers you can take off and a cool drink can help.',sweats:'Night sweats: a cooler room and light bedding can help.',sleepless:'Trouble sleeping: a calm wind-down routine can help. '+n+' will keep you company.'};
  const one=(lab,k,opts)=>`<div><p class="hint">${lab}</p><div class="seg">${opts.map(([v,t])=>`<button class="chip" data-act="lset" data-v="${k}:${v}" aria-pressed="${l[k]===v}">${t}</button>`).join('')}</div></div>`;
  const tl=[...l.sym.map(x=>tips[x]).filter(Boolean),l.mood==='sad'?'Feeling sad: be as gentle with yourself as you are with '+n+'.':'',l.mood==='anxious'?'Feeling anxious: try a few slow breaths. '+n+' will breathe with you.':'',l.sleep==='poor'?'Poor sleep: an early night tonight, if you can. '+n+' will be in bed already.':''].filter(Boolean);
- $('#logc').innerHTML=`<h3>How are you feeling?</h3><p class="hint">${V===TODAY?'Today':fmt(V)} · your moonling reacts to what you log</p>
+ const sumItems=[l.flow&&l.flow!=='none'?cap(l.flow)+' flow':'',l.mood&&MOODS[l.mood]?MOODS[l.mood]:'',...l.sym.map(x=>SYM[x]),l.energy?{low:'Low',medium:'Okay',high:'High'}[l.energy]+' energy':'',l.sleep?cap(l.sleep)+' sleep':'',...(l.took||[]).map(x=>TOOK[x]),l.note?'Note':''].filter(Boolean);
+ const day=V===TODAY?'Today':fmt(V);
+ const head=`<div class="loghead"><div><h3>How are you feeling?</h3>${LOGOPEN?`<p class="hint">${day} · your moonling reacts to what you log</p>`:sumItems.length?`<div class="logsum" aria-label="Logged ${day.toLowerCase()}">${sumItems.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:`<p class="hint">${day} · nothing logged yet</p>`}</div><button class="btn sm ${LOGOPEN?'alt':''}" data-act="logopen" aria-expanded="${LOGOPEN}">${LOGOPEN?'Done':sumItems.length?'Edit':'Log'}</button></div>`;
+ $('#logc').innerHTML=!LOGOPEN?head+(tl.length?`<div class="tip">${tl[0]}</div>`:''):`${head}
   ${one('Flow','flow',['none','spotting','light','medium','heavy'].map(f=>[f,cap(f)]))}
   ${S.track.mood?one('Mood','mood',Object.entries(MOODS)):''}
   <div><p class="hint">Symptoms</p><div class="seg">${symList().map(k=>`<button class="chip" data-act="sym" data-v="${k}" aria-pressed="${l.sym.includes(k)}">${SYM[k]}</button>`).join('')}</div></div>
@@ -1054,7 +1061,7 @@ function render(){
 
 /* ---------- tabs ---------- */
 const VIEWS={home:'Home',cycle:'Cycle',wardrobe:'Wardrobe',friends:'Friends'};
-let ASK=null,TEDIT=false,SUM=false,ACTV=null,SKY=0,PSET=null,ONB=null;
+let ASK=null,LOGOPEN=false,TEDIT=false,SUM=false,ACTV=null,SKY=0,PSET=null,ONB=null;
 let VIEW='home',FV=null;
 const describe=g=>`A ${g.fx?FXN[g.fx]+' ':''}${SHAPEN[g.shape||0]} ${PALN[g.pal]} moonling with ${EARN[g.ears]} and ${PATN[g.pat]}.`;
 const rarTag=g=>`<span class="rarity r${rar(g)}">${RARN[rar(g)]}</span>`;
@@ -1191,6 +1198,7 @@ const ACT={
  lset:v=>{const[k,x]=v.split(':'),l=log(V);S.logs[V]={...l,[k]:l[k]===x&&k!=='flow'?undefined:x}},
  took:v=>{const l=log(V),t=l.took||[];S.logs[V]={...l,took:t.includes(v)?t.filter(x=>x!==v):[...t,v]}},
  tedit:()=>{TEDIT=!TEDIT},
+ logopen:()=>{LOGOPEN=!LOGOPEN;if(!LOGOPEN)TEDIT=false},
  sum:()=>{SUM=!SUM},
  sumcopy:()=>{navigator.clipboard?.writeText(summary()).then(()=>toast('Summary copied'),()=>toast('Select the text to copy it'))},
  dl:async()=>{const data=JSON.stringify(S,null,1),filename='moonling-data.json';
