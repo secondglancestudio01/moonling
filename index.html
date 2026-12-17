@@ -58,6 +58,8 @@ img.ic{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle}
 @media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
 .stage{position:relative;border:4px solid #120816;border-radius:18px;overflow:hidden;background:#120816}
 .view{position:relative}
+*{-webkit-tap-highlight-color:transparent}
+#scene,button,.chip,.opt,nav a{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #scene{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;cursor:pointer;touch-action:manipulation}
 .tag{position:absolute;top:10px;left:10px;background:rgba(18,8,22,.8);color:#fff;border-radius:8px;padding:6px 10px;font-family:"Pixelify Sans",monospace;font-size:17px;pointer-events:none}
 .tag small{color:#ffb3cb;font-size:15px}
@@ -563,6 +565,8 @@ const TREES={apple:{n:'Apple tree',seed:{berries:3},days:6,every:3,per:2},peach:
 const SHOP={beret:{n:'Beret',cost:4},shades:{n:'Sunglasses',cost:5},plant:{n:'Potted plant',room:'bedroom',cost:3},lamp:{n:'Reading lamp',room:'bedroom',cost:4},herbs:{n:'Herb pot',room:'kitchen',cost:2},fruit:{n:'Fruit bowl',room:'kitchen',cost:3},poster:{n:'Star poster',room:'living',cost:3},cushion:{n:'Cushions',room:'living',cost:3},teddy:{n:'Teddy',room:'bedroom',cost:3},candle:{n:'Candle',room:'kitchen',cost:2},books:{n:'Book stack',room:'living',cost:2},painting:{n:'Painting',room:'living',cost:4}};
 const DEF={plant:[1,26],lamp:[56,26],teddy:[48,37],herbs:[2,19],fruit:[11,20],candle:[30,18],poster:[26,6],cushion:[5,15],books:[2,38],painting:[8,4]};
 const DECOR=Object.keys(DEF);
+const GIFT_OUTFITS=['bow','crown','scarf','star'];
+const GIFT_SMALL=[{petals:2},{petals:3},{petals:4},{petals:2,honey:1},{petals:2,wool:1},{petals:2,berries:2},{fruit:1,petals:1}];
 const GIFTS=[{o:'bow'},{r:{honey:2,wool:2}},{o:'crown'},{r:{petals:3}},{o:'scarf'},{o:'star'},{r:{berries:4}}];
 const NEED={berries:6,wool:3,honey:3,fruit:2};
 const FR=[{id:'mira',name:'Mira',g:{pal:11,ears:2,pat:1,shape:2},st:'cozy',ph:'period',day:2,share:true,decor:['plant','lamp'],wish:'honey'},
@@ -836,7 +840,7 @@ function drawCr(g,o,x,y){const fx=g.fx,t=REDUCE?0:tick,pet=o.pet;
  if(fx==='glow'&&t%8<4)[[x-1,y+4],[x+16,y+9]].forEach(([a,d])=>rect(a,d,1,1,'#fff6c2'));
  if(pet&&(fx||g.pal>=SHINY))for(let k=0;k<7;k++){const an=k*0.9+t*.35,r=10+(t+k)%3,sx=x+8+Math.round(Math.cos(an)*r),sy=y+10+Math.round(Math.sin(an)*r*.85),c=['#fff6c2','#ffd23f','#ffffff'][k%3];
   if((t+k)%3)rect(sx,sy,1,1,c);else{rect(sx,sy-1,1,3,c);rect(sx-1,sy,3,1,c)}}}
-const giftWaiting=()=>S.creature&&!S.gifts[V]&&info(V).ph==='period'&&!info(V).cozy&&!locked(here)&&!DECO;
+const giftWaiting=()=>S.creature&&V===TODAY&&!S.gifts[V]&&!locked(here)&&!DECO;
 const giftPos=()=>{const P=PLACES[here],[x,y]=P.pos,f=invited(here);let gx=f?x-11:x+18;if(gx>55)gx=x-11;if(gx<1)gx=x+18;return[Math.max(1,Math.min(55,gx)),Math.min(39,y+8)]};
 function draw(){
  if(!PLACES[here])here='bedroom';
@@ -1035,18 +1039,19 @@ function render(){if(!ONB&&S.hurt)checkHeal();
   lut:i.day>i.L-4?`${n} is a bit grumpy and slowing down. Time to stock the den.`:`${n} is getting the den ready for next period.`,
   late:`${n} is waiting with the blankets ready. Periods are often a little late.`,none:`Log your period so ${n} can follow your cycle.`};
   const sv=S.found[V]&&SOUV.find(x=>x.k===S.found[V]);
-  $('#bubble').textContent=!S.creature?'Tap the egg to meet your moonling.':away()?`${n} is out gathering with its little basket. Back in about ${fmtLeft(tripEnd()-Date.now())}.`:V===TODAY&&tripBack()?`${n} is back from gathering! Tap the button below to see what it found.`:hurt()?`${n} ${S.hurt.why||'hurt itself'} and needs some extra care to heal.`:f?`${f.name}${f.real?'':'\'s moonling'} came along. ${n} is so happy!`:sv?`${n} ${sv.t}! It's in your souvenir book.`:lines[i.ph]}
+  $('#bubble').textContent=!S.creature?'Tap the egg to meet your moonling.':away()?`${n} is out gathering with its little basket. Back in about ${fmtLeft(tripEnd()-Date.now())}.`:V===TODAY&&tripBack()?`${n} is back from gathering! Tap the button below to see what it found.`:hurt()?`${n} ${S.hurt.why||'hurt itself'} and needs some extra care to heal.`:giftWaiting()?`A little gift appeared next to ${n}. Tap it to see what's inside!`:f?`${f.name}${f.real?'':'\'s moonling'} came along. ${n} is so happy!`:sv?`${n} ${sv.t}! It's in your souvenir book.`:lines[i.ph]}
  $('#placec').innerHTML=placePanel(i);$('#placec').hidden=!S.creature;
  {let q='';
   if(S.creature&&i.ph==='period'){const hc=hearts(V),done=S.care[V]||[],gd=S.gifts[V];
    q=`<div class="qh"><span>Comfort</span><span aria-label="Comfort ${hc} of 3">${[0,1,2].map(k=>`<img src="${icURL('heart',k<hc?{}:{r:'#d9c3d0'})}" alt="">`).join('')}</span></div>
    ${ASK?(()=>{const c=CARE[ASK];return`<div class="ask"><p><b>${c.n} for ${n}</b></p><p>${ASK==='cuddle'?'<span class="breath" aria-hidden="true"></span>':''}${c.q.replace('{n}',n)}</p><div class="row"><button class="btn sm" data-act="careDo" data-v="${ASK}:y">${c.y}</button>${c.w?`<button class="btn sm" data-act="careDo" data-v="${ASK}:w">${c.w}</button>`:''}<button class="btn sm alt" data-act="careDo" data-v="${ASK}:s">Skip</button></div></div>`})():
-   `<div class="qr">${Object.entries(CARE).map(([k,c])=>`<button class="btn ${k==='cuddle'?'alt':''}" data-act="care" data-v="${k}" ${done.includes(k)||!afford(c.cost)?'disabled':''}>${ic(c.ic)}${c.n}<small>${done.includes(k)?'done':costTxt(c.cost)}</small></button>`).join('')}</div>${gd||i.cozy?'':`<p class="hint" style="margin-top:6px">${ic('gift')} A little gift is waiting in the room. Tap it to open.</p>`}
+   `<div class="qr">${Object.entries(CARE).map(([k,c])=>`<button class="btn ${k==='cuddle'?'alt':''}" data-act="care" data-v="${k}" ${done.includes(k)||!afford(c.cost)?'disabled':''}>${ic(c.ic)}${c.n}<small>${done.includes(k)?'done':costTxt(c.cost)}</small></button>`).join('')}</div>
    <div class="qh"><span>Cozy time · ${i.cozy?'for your cozy day':'only during your period'}</span></div>
    <div class="qr">${[['stars','Stargaze','star'],['knit','Knit','wool'],['fort','Blanket fort','house']].map(([k,t,icn])=>`<button class="btn ${ACTV===k?'':'alt'}" data-act="cozy" data-v="${k}">${icn==='star'?`<img class="ic" src="${icURL('poster')}" alt="">`:ic(icn)}${t}<small>${did(V,k)?'done today':'open'}</small></button>`).join('')}</div>`}`}
   else if(S.creature&&i.ph!=='none'){const y=gatherYield(i);
    q=V===TODAY&&S.trip?(tripBack()?`<div class="qr"><button class="btn" data-act="tripdone">${ic('berries')}${n} is back!<small>See what it found</small></button></div>`:`<div class="qr"><button class="btn" disabled>${ic('berries')}Out gathering<small>Back in <span class="cd" data-to="${tripEnd()}">${fmtLeft(tripEnd()-Date.now())}</span></small></button></div>`)
     :hurt()?healRow(n):`<div class="qr"><button class="btn" data-act="gather" ${S.gathered[V]||V!==TODAY?'disabled':''}>${ic('berries')}${S.gathered[V]?'Back from gathering':'Send '+n+' to gather'}<small>${S.gathered[V]&&V===TODAY?nextGather():V!==TODAY?'only today':costTxt(y)+' · about 1 h'}</small></button></div>`}
+  if(giftWaiting())q+=`<div class="row" style="margin-top:8px;align-items:center"><span class="hint" style="flex:1 1 160px">${ic('gift')} Today's gift is next to ${n}. Tap it to open.</span><button class="btn sm alt" data-act="gift">Open</button></div>`;
   if(DECO)q='';$('#quick').innerHTML=q;$('#quick').hidden=!q}
  /* tracker */
  let h,sub;
@@ -1106,7 +1111,6 @@ function render(){if(!ONB&&S.hurt)checkHeal();
    <p class="hint">Use the buttons under the picture to care for ${n}. Each one checks in on you too. Petting and a soak at the hot spring add comfort.</p>
    ${(S.self[V]||[]).length?`<p class="done">You looked after yourself ${(S.self[V]||[]).length} time${(S.self[V]||[]).length>1?'s':''} today</p>`:''}
    ${!afford({honey:1})&&!afford({wool:1})&&!afford({berries:2})?`<p class="tip">The pantry is empty. That's fine: cuddles are free, and friends can send care packages.</p>`:''}
-   ${i.cozy?'':gd?'<p class="done">Today\'s gift is opened</p>':`<div class="row"><span class="hint">There's a gift in the room for ${n}${i.day===i.P?', with a bonus for the last day':''}.</span><button class="btn sm alt" data-act="gift">${ic('gift')}Open it here</button></div>`}
    ${visitDay(i)?`<div class="visit"><img src="${crURL(FR[1].g,{mood:'happy'})}" alt=""><div><b>Juno's moonling came to visit</b><p class="hint">It brought a blanket for ${n}.</p>${S.thanked[V]?'<p class="done">You said thank you</p>':'<button class="btn sm" data-act="thank">Say thank you</button>'}</div></div>`:''}`;
  }else if(i.ph==='none')cc=`<h3>Waiting</h3><p class="hint">Log a period start and ${n} will begin following your cycle.</p>${resRow}`;
  else{
@@ -1158,8 +1162,8 @@ function renderWardrobe(n){
  const sg=stage(),left=sg===0?1:3-sorted().filter(x=>x>S.creature.born&&x<=V).length;
  $('#wardc').innerHTML=`<div class="card big"><img class="r${rar(g)}" src="${crURL(g,{mood:'happy',outfit:S.wear,stage:sg})}" alt="${n} wearing ${S.wear?OUTFITS[S.wear].name:'nothing extra'}"><div style="display:grid;gap:8px"><h2 style="font-size:clamp(32px,5vw,44px)">${n}</h2><p>${rarTag(g)}</p><p class="hint">${describe(g)} ${rar(g)===2?'About 1 in 33 eggs.':rar(g)===1?'About 1 in 8 eggs.':''}</p><p><b>${STAGE[sg]}</b> · ${sg===2?'gathers extra honey now':sg===0?'grows up when your next period starts':`grown up after ${left} more cycle${left===1?'':'s'}`}</p><p>${S.wear?'Wearing the '+OUTFITS[S.wear].name.toLowerCase():'No outfit on'}</p>
    <div class="res" style="font-size:18px"><span>${ic('petals','petals')}${S.res.petals} kindness petals</span></div></div></div>
-  <div class="card"><h3>Outfits</h3><p class="hint">Tap one to put it on, tap again to take it off. Outfits come from period gifts and the tea house.</p>
-   <div class="ward">${OUTIDS.map(k=>{const own=S.outfits.includes(k);return`<button data-act="wear" data-v="${k}" aria-pressed="${S.wear===k}" ${own?'':'disabled'}><img src="${own?crURL(g,{mood:'happy',outfit:k}):icURL('gift',{r:'#6d5a70',w:'#8a7a8e'})}" alt="">${own?OUTFITS[k].name:SHOP[k]?'Tea house':KNIT[k]?'Knit it':'Period gift'}</button>`}).join('')}</div></div>
+  <div class="card"><h3>Outfits</h3><p class="hint">Tap one to put it on, tap again to take it off. Outfits come from daily gifts, knitting and the tea house.</p>
+   <div class="ward">${OUTIDS.map(k=>{const own=S.outfits.includes(k);return`<button data-act="wear" data-v="${k}" aria-pressed="${S.wear===k}" ${own?'':'disabled'}><img src="${own?crURL(g,{mood:'happy',outfit:k}):icURL('gift',{r:'#6d5a70',w:'#8a7a8e'})}" alt="">${own?OUTFITS[k].name:SHOP[k]?'Tea house':KNIT[k]?'Knit it':'Daily gift'}</button>`}).join('')}</div></div>
   <div class="card"><h3>Decorations</h3><p class="hint">Place your things in any room and drag them where you like.</p>
    <div class="ward">${DECOR.map(k=>{const own=S.decor.includes(k),d=own&&dp(k);return`<div class="${own?'':'lock'}"><img src="${icURL(k)}" alt="">${SHOP[k].n}<span class="hint">${own?(d.r?'In the '+PLACE[d.r].n.toLowerCase():'Put away'):SHOP[k].cost+' petals'}</span></div>`}).join('')}</div>
    <div class="row"><button class="btn" data-act="decoGo" ${S.decor.length?'':'disabled'}>${ic('house')}Decorate the house</button></div>
@@ -1298,10 +1302,13 @@ const ACT={
  give:v=>{const fr=ALLF().find(f=>f.id===v);if(!fr||!fr.wish||!afford({[fr.wish]:1}))return;pay({[fr.wish]:1});S.gave[V]=[...(S.gave[V]||[]),v];gain({petals:2});if(fr.real)sbSend(v,'gift',fr.wish);toast(fr.name+' got 1 '+fr.wish+'. +2 petals')},
  sym:v=>{const l=log(V);S.logs[V]={...l,sym:l.sym.includes(v)?l.sym.filter(s=>s!==v):[...l.sym,v]}},
  care:v=>{if(!afford(CARE[v].cost))return;ASK=v},
- gift:()=>{if(info(V).cozy||S.gifts[V])return;const i=info(V),g=GIFTS[(i.day-1)%GIFTS.length];let msg;
-  if(g.o&&!S.outfits.includes(g.o)){S.outfits.push(g.o);msg='New outfit: '+OUTFITS[g.o].name}
-  else{const r=g.r||{petals:2};gain(r);msg='Gift: '+costTxt(r)}
-  if(i.day===i.P){gain({petals:3});msg+=' + 3 bonus petals'}S.gifts[V]=1;toast(msg)},
+ gift:()=>{if(S.gifts[V]||V!==TODAY||!S.creature)return;const i=info(V),n=NAME(),r=Math.random();let msg;
+  const outs=GIFT_OUTFITS.filter(k=>!S.outfits.includes(k)),decs=DECOR.filter(k=>!S.decor.includes(k));
+  if(outs.length&&r<.22){const k=outs[Math.floor(Math.random()*outs.length)];S.outfits.push(k);msg=`Inside: a ${OUTFITS[k].name.toLowerCase()}! Try it on in the Wardrobe.`}
+  else if(decs.length&&r<.44){const k=decs[Math.floor(Math.random()*decs.length)],d=dp(k);S.decor.push(k);S.dpos[k]=d;msg=`Inside: a ${SHOP[k].n.toLowerCase()}!`+(d.r?` It's in the ${PLACE[d.r].n.toLowerCase()}.`:' Bring it into a room with Decorate.')}
+  else{const g=GIFT_SMALL[Math.floor(Math.random()*GIFT_SMALL.length)];gain(g);msg='Inside: '+costTxt(g)}
+  if(i.ph==='period'&&i.day===i.P){gain({petals:3});msg+=' Last period day: +3 bonus petals.'}
+  S.gifts[V]=1;toast(msg)},
  thank:()=>{gain({wool:1,petals:1});S.thanked[V]=1;toast('Juno got your thanks. +1 wool, +1 petal')},
  gather:()=>{if(V!==TODAY||S.trip||hurt()||S.gathered[V])return;const y=gatherYield(info(V)),n=NAME(),r=Math.random(),trips=S.trips||0;
   const ev=trips>=2&&r<.12?'hurt':r<.4?'find':'calm';
