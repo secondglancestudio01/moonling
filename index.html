@@ -52,6 +52,10 @@ img.ic{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle}
 .brand{display:flex;align-items:baseline;gap:10px}
 .brand h1{font-size:clamp(32px,5vw,44px);color:#ff9bbd}
 .brand span{color:#c9a9c6;font-size:14px}
+.nextp{border:0;cursor:pointer;font:inherit;font-weight:800;font-size:15px;padding:6px 12px;border-radius:999px;background:#ff9bbd;color:#3a1230;white-space:nowrap}
+.nextp.on{background:#e8467c;color:#fff}
+.nextp.late{background:#f5c866;color:#3a2a10}
+.trk .kick{margin:0;color:#f3d7e6;font-weight:800;font-size:16px;letter-spacing:.02em}
 .nav{display:flex;align-items:center;gap:6px}
 .nav b{font-family:"Pixelify Sans",monospace;font-weight:500;font-size:17px;min-width:8.5em;text-align:center}
 .top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
@@ -301,7 +305,7 @@ input[type=date]{min-height:48px;border-radius:12px;border:2px solid var(--line)
 <section class="hero band">
  <div class="wrap">
   <div class="bar">
-   <div class="brand"><h1>Moonling</h1><span>cycle tracker prototype</span></div>
+   <div class="brand"><h1>Moonling</h1><button class="nextp" id="nextp" data-act="toTrk" hidden></button></div>
    <div class="nav" aria-label="Day shown">
     <button class="nb" data-act="prev" aria-label="Previous day">‹</button>
     <b id="vday"></b>
@@ -1086,6 +1090,14 @@ function render(){if(!ONB&&S.hurt)checkHeal();
  $('#pnav').hidden=!S.creature;
  $('#pnav').innerHTML=pls.map(p=>`<button data-act="to" data-v="${p}" aria-current="${p===here}" class="${locked(p)?'lockd':''}">${ic(ROOMS.includes(p)?'house':p)}${PLACE[p].n}${locked(p)?' · build':''}</button>`).join('');
  $('#vday').textContent=(V===TODAY?'Today · ':'')+fmt(V);
+ {const np=$('#nextp'),t=info(TODAY,true);let txt='',cls='';
+  if(S.mode!=='preg'&&t.ph!=='none'&&!t.rhythm){
+   if(t.ph==='period'){txt='Period · day '+t.day;cls='on'}
+   else if(t.until>1)txt='Period in '+t.until+' days';
+   else if(t.until===1)txt='Period tomorrow';
+   else if(t.until===0)txt='Period due today';
+   else if(!loose()){txt=(-t.until)+' day'+(t.until<-1?'s':'')+' late';cls='late'}}
+  np.hidden=!txt;np.textContent=txt;np.className='nextp '+cls}
  $('#tag').innerHTML=`${n} <small>· ${PLACE[here].n}${locked(here)?' · not built':DECO?' · decorating':''}</small>`;
  $('#dots').innerHTML=pls.length>1?pls.map(p=>`<i class="${p===here?'on':''}"></i>`).join(''):'';
  $('#arrL').hidden=$('#arrR').hidden=pls.length<2||!S.creature||DECO;
@@ -1109,17 +1121,18 @@ function render(){if(!ONB&&S.hurt)checkHeal();
   if(giftWaiting())q+=`<div class="row" style="margin-top:8px;align-items:center"><span class="hint" style="flex:1 1 160px">${ic('gift')} Today's gift is next to ${n}. Tap it to open.</span><button class="btn sm alt" data-act="gift">Open</button></div>`;
   if(DECO)q='';$('#quick').innerHTML=q;$('#quick').hidden=!q}
  /* tracker */
- let h,sub;
+ let h,sub,kick='';
  const md=S.mode,ovn=md==='bc'?'Mid-cycle':'Ovulation';
  if(i.cozy){h='Cozy day';sub=`You asked for a cozy day. ${n} will look after you today.`}
  else if(i.ph==='none'){h='Log your first period';sub='Tap the button on the day it started.'}
  else if(i.rhythm){h=md==='preg'?'Pregnancy pause':PH[i.ph].mode;sub=md==='preg'?`Cycle tracking is paused. ${n} follows a gentle 4-week rhythm and keeps you company. Ask for a cozy day whenever you need one.`:`No period logged yet, so ${n} follows a gentle 4-week rhythm. Log a period when it comes.`}
  else{h=`Day ${i.day} · ${md==='bc'&&i.ph!=='period'?PH[i.ph==='late'?'lut':i.ph].mode:i.ph==='ovul'?ovn+' window':meta.name}`;
-  if(i.ph==='period'){const r=i.P-i.day;sub=(r>0?`About ${r} more day${r>1?'s':''} of period`:'Last expected day of period')+` · next period likely ${pwin(i)}`}
-  else if(i.until>0)sub=`Next period in about ${i.until} day${i.until>1?'s':''} · likely ${pwin(i)}`+(loose()?' · a rough guide':'');
+  const dayLine=i.ph==='late'?`Day ${i.day}`:h;
+  if(i.ph==='period'){const r=i.P-i.day;kick='Your period';h=`Day ${i.day}`;sub=(r>0?`About ${r} more day${r>1?'s':''} · `:'Last expected day · ')+`next period likely ${pwin(i)}`}
+  else if(i.until>0){kick='Next period';h=i.until===1?'Tomorrow':`In ${i.until} days`;sub=`${dayLine} · likely ${pwin(i)}`+(loose()?' · a rough guide':'')}
   else if(loose())sub=`Your period could come any day now. ${md==='peri'?'In perimenopause':'With an irregular cycle'}, there's no such thing as late here. Log it when it starts.`;
-  else if(i.until===0)sub='Period expected today';
-  else sub=`Period is ${-i.until} day${i.until<-1?'s':''} late. Log it when it starts.`+(i.until<-7?' See the Cycle tab for more.':'')}
+  else if(i.until===0){kick='Next period';h='Expected today';sub=dayLine+' · log it when it starts'}
+  else{kick='Next period';h=`${-i.until} day${i.until<-1?'s':''} late`;sub=`${dayLine}. Log it when it starts.`+(i.until<-7?' See the Cycle tab for more.':'')}}
  let bar='';
  if(i.ph!=='none'&&!i.rhythm){const L=i.L,seg=[['period',i.P],['foll',Math.max(0,i.ov-4-i.P)],['ovul',5],['lut',Math.max(0,L-i.ov-1)]];
   bar=`<div class="cbar" role="img" aria-label="Cycle day ${Math.min(i.day,L)} of ${L}">${seg.map(([k,w])=>`<i style="flex:${w};background:${PH[k].col}"></i>`).join('')}<span class="mk" style="left:${(Math.min(i.day,L)-.5)/L*100}%"></span></div>`}
@@ -1131,7 +1144,7 @@ function render(){if(!ONB&&S.hurt)checkHeal();
  else if(i.ph==='period'&&i.day>1)btns=`<button class="btn" data-act="ended">My period ended ${V===TODAY?'today':'this day'}</button>`;
  else btns=`<button class="btn" data-act="start">${V===TODAY?'My period started today':'Period started this day'}</button>`;
  const real=i.ph==='period'&&!i.cozy,pill=md==='bc'?`<button class="btn ${(l.took||[]).includes('pill')?'':'alt'}" data-act="took" data-v="pill">${(l.took||[]).includes('pill')?'Pill taken ✓':'I took my pill'}</button>`:'';
- $('#trk').innerHTML=`<p class="lab">${md==='preg'?'Tracking paused':'Cycle · '+(i.ph==='none'||i.rhythm?'not started':'average '+i.L+' days')} <span class="modetag">${MODES[md].tag}</span></p><h2>${h}</h2><p class="sub">${sub}</p>${bar}${phs?`<div class="phs">${phs}</div>`:''}
+ $('#trk').innerHTML=`<p class="lab">${md==='preg'?'Tracking paused':'Cycle · '+(i.ph==='none'||i.rhythm?'not started':'average '+i.L+' days')} <span class="modetag">${MODES[md].tag}</span></p>${kick?`<p class="kick">${kick}</p>`:''}<h2>${h}</h2><p class="sub">${sub}</p>${bar}${phs?`<div class="phs">${phs}</div>`:''}
   <div class="row">${btns}${pill}${md!=='preg'&&!S.cozy[V]?'':`<button class="btn alt" data-act="cozyday">${S.cozy[V]?'Undo cozy day':'I need a cozy day'}</button>`}${md==='preg'?'':'<button class="btn alt" data-act="pedit">Edit period dates</button>'}${md!=='preg'&&!S.starts.length?'<button class="btn alt" data-act="impFrom">Import from Mooneva</button>':''}</div>
   <p class="fine">Predictions are estimates from your logged cycles, not medical advice or birth control. History and patterns are in the Cycle tab.</p>
   <div class="row"><button class="btn alt sm" data-act="reset">${resetArm?'Tap again to erase everything':'Start over'}</button></div>`;
@@ -1339,6 +1352,7 @@ const ACT={
  lset:v=>{const[k,x]=v.split(':'),l=log(V);S.logs[V]={...l,[k]:l[k]===x&&k!=='flow'?undefined:x}},
  took:v=>{const l=log(V),t=l.took||[];S.logs[V]={...l,took:t.includes(v)?t.filter(x=>x!==v):[...t,v]}},
  tedit:()=>{TEDIT=!TEDIT},
+ toTrk:()=>{if(V!==TODAY)setV(TODAY);location.hash='home';setTimeout(()=>$('#trk').scrollIntoView({behavior:REDUCE?'auto':'smooth',block:'center'}),50)},
  impPick:()=>{const f=$('#impf');if(f)f.click()},
  impCancel:()=>{IMP=null},
  impGo:()=>{if(IMP&&IMP.plan)impApply()},
