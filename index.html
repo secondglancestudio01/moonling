@@ -594,7 +594,7 @@ const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='Mac
 const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const pushAPI=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const pushOK=()=>REM_READY&&ONLINE&&pushAPI()&&(!IOS||STANDALONE);
-const rem=()=>({on:false,time:'19:00',period:false,gifts:true,...(S.rem||{})});
+const rem=()=>({on:false,hello:true,time:'19:00',period:false,gifts:true,...(S.rem||{})});
 let REMST='',lastRem='',remT=0;
 const HELLO=['{n} misses you. Come say hi.','{n} saved you a spot on the blanket.','{n} is wondering how your day went.','{n} found something shiny and wants to show you.','A quiet evening at home. {n} would love some company.','{n} is waiting by the window for you.','{n} made tea. Want some?'];
 const b64u=t=>{const p='='.repeat((4-t.length%4)%4),r=atob((t+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
@@ -603,41 +603,44 @@ async function remSchedule(){const R=rem();if(!REM_READY||!R.on||!SBC||!ME||!S.c
  const [hh,mm]=R.time.split(':').map(Number),n=NAME(),out=[];
  const at=day=>{const d=pd(day);d.setHours(hh||19,mm||0,0,0);return d.toISOString()};
  /* today is skipped: opening the app counts as a visit */
- for(let k=1;k<=10;k++){const day=add(TODAY,k);out.push({send_at:at(day),title:'Moonling',body:HELLO[(diff(day,'2026-01-01')%HELLO.length+HELLO.length)%HELLO.length].replace('{n}',n),tag:'hello'})}
+ if(R.hello)for(let k=1;k<=10;k++){const day=add(TODAY,k);out.push({send_at:at(day),title:'Moonling',body:HELLO[(diff(day,'2026-01-01')%HELLO.length+HELLO.length)%HELLO.length].replace('{n}',n),tag:'hello'})}
  if(R.period&&S.mode!=='preg'){const i0=info0(TODAY);if(i0.next){const pre=add(i0.next,-1);if(pre>TODAY&&diff(pre,TODAY)<=12)out.push({send_at:at(pre),title:'Moonling',body:`Your period may start tomorrow. ${n} has the hot water bottle ready.`,tag:'period'})}}
  if(S.trip&&tripEnd()>Date.now()+60000)out.push({send_at:new Date(tripEnd()).toISOString(),title:'Moonling',body:`${n} is back from gathering. Come see what it found!`,tag:'trip'});
  const key=JSON.stringify(out);if(key===lastRem)return;
  const d=await SBC.from('nudges').delete().eq('user_id',ME).eq('sent',false).neq('tag','gift');if(d.error)return;
- const r=await SBC.from('nudges').insert(out);if(!r.error)lastRem=key}
-async function remOn(){REMST='working';softRender();
+ const r=out.length?await SBC.from('nudges').insert(out):{};if(!r.error)lastRem=key}
+async function remOn(opts){REMST='working';softRender();
  try{const perm=await Notification.requestPermission(); /* must come first: phones only ask right after a tap */
   if(perm!=='granted'){REMST=perm==='denied'?'denied':'';render();return}
   if(!SBC||!ME)await sbInit();if(!SBC||!ME)throw new Error('offline');
   const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
-  const j=sub.toJSON();await SBC.from('push_subs').delete().eq('user_id',ME);
+  S.rem={...rem(),...(opts||{})};const j=sub.toJSON();await SBC.from('push_subs').delete().eq('user_id',ME);
   const r=await SBC.from('push_subs').insert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,gifts:rem().gifts});if(r.error)throw r.error;
-  S.rem={...rem(),on:true};S.remAsk=1;lastRem='';save();await remSchedule();REMST='';toast(NAME()+' will say hi in the evenings')}
+  S.rem={...rem(),on:true};S.remAsk=1;lastRem='';save();await remSchedule();REMST='';toast(opts&&opts.hello===false?'You\'ll hear when a friend sends a gift':NAME()+' will say hi in the evenings')}
  catch(e){REMST='error'}render()}
+const remMaybeOff=()=>{const R=rem();if(R.on&&!R.hello&&!R.period&&!R.gifts)remOff()};
 async function remOff(silent){try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&reg.pushManager&&await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}catch(e){}
  if(SBC&&ME){await SBC.from('nudges').delete().eq('user_id',ME).eq('sent',false);await SBC.from('push_subs').delete().eq('user_id',ME)}
- lastRem='';if(!silent){S.rem={...rem(),on:false};save();render()}}
+ lastRem='';if(!silent){S.rem={...rem(),on:false,hello:true,gifts:true};save();render()}}
 function healRow(n){const did=S.hurt.did[TODAY]||[],dn=healDone(),today=V===TODAY;
  return`<div class="qh"><span>Healing · ${dn} of ${HEALN} care moments</span></div><div class="qr">${Object.entries(HEAL).map(([k,h])=>`<button class="btn ${k==='rest'?'alt':''}" data-act="heal" data-v="${k}" ${!today||did.includes(k)||!afford(h.cost)?'disabled':''}>${ic(h.ic)}${h.n}<small>${did.includes(k)?'done today':costTxt(h.cost)}</small></button>`).join('')}</div>
  <p class="hint" style="margin-top:6px">${n} can't go gathering until it heals. It will be better after ${HEALN} care moments, or in ${HEALDAYS} days on its own.</p>`}
-function remCard(){if(!ONLINE||!REM_READY)return'';const R=rem(),n=NAME();
- let b;
- if(!pushAPI()||(IOS&&!STANDALONE))b=IOS&&!STANDALONE?`<p class="hint">To get reminders on iPhone, add Moonling to your Home Screen first (Share, then Add to Home Screen) and open it from the icon.</p>`:`<p class="hint">This browser can't show reminders.</p>`;
- else if(R.on&&Notification.permission==='denied')b=`<p class="hint">Notifications are blocked for Moonling. Turn them on in your phone's Settings, then come back.</p><div class="row"><button class="btn sm alt" data-act="remoff">Turn off reminders</button></div>`;
- else if(!R.on)b=`<p class="hint">${n} can send you a gentle hello in the evening, and let you know when a friend sends a gift.</p>
-   ${REMST==='denied'?`<p class="tip">Notifications are blocked. Turn them on for Moonling in your phone's Settings, then try again.</p>`:REMST==='error'?`<p class="tip">That didn't work. Check your internet connection and try again.</p>`:''}
-   <div class="row"><button class="btn sm" data-act="remon" ${REMST==='working'?'disabled':''}>${REMST==='working'?'Turning on…':'Turn on reminders'}</button></div>`;
- else b=`<div class="row" style="justify-content:space-between"><label for="remtime">Evening hello at</label><input type="time" id="remtime" value="${R.time}" style="min-height:44px;font:inherit;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);padding:0 10px"></div>
-   <p class="fine">Only on days you haven't opened Moonling yet.</p>
-   <label class="sw"><input type="checkbox" id="remgift" ${R.gifts?'checked':''}> When a friend sends a gift</label>
+const remBlockedMsg=()=>!pushAPI()||(IOS&&!STANDALONE)?(IOS&&!STANDALONE?`<p class="hint">To get notifications on iPhone, add Moonling to your Home Screen first (Share, then Add to Home Screen) and open it from the icon.</p>`:`<p class="hint">This browser can't show notifications.</p>`):'';
+const remErr=()=>REMST==='denied'?`<p class="tip">Notifications are blocked. Turn them on for Moonling in your phone's Settings, then try again.</p>`:REMST==='error'?`<p class="tip">That didn't work. Check your internet connection and try again.</p>`:'';
+function friendNotifCard(){if(!ONLINE||!REM_READY)return'';const R=rem();let b=remBlockedMsg();
+ if(!b){if(R.on&&Notification.permission==='denied')b=`<p class="hint">Notifications are blocked for Moonling. Turn them on in your phone's Settings.</p>`;
+  else if(!R.on)b=`<p class="hint">Get a notification when a friend sends you a gift, so you can open it right away.</p>${remErr()}<div class="row"><button class="btn sm" data-act="remonGift" ${REMST==='working'?'disabled':''}>${REMST==='working'?'Turning on…':'Turn on gift notifications'}</button></div>`;
+  else b=`<label class="sw"><input type="checkbox" id="remgift" ${R.gifts?'checked':''}> Tell me when a friend sends a gift</label>`}
+ return`<div class="card"><h3>Notifications</h3>${b}</div>`}
+function remCard(){if(!ONLINE||!REM_READY)return'';const R=rem(),n=NAME();let b=remBlockedMsg();
+ if(!b){if(R.on&&Notification.permission==='denied')b=`<p class="hint">Notifications are blocked for Moonling. Turn them on in your phone's Settings, then come back.</p><div class="row"><button class="btn sm alt" data-act="remoff">Turn off all notifications</button></div>`;
+  else if(!R.on)b=`<p class="hint">${n} can send you a gentle hello in the evening on days you haven't visited.</p>${remErr()}<div class="row"><button class="btn sm" data-act="remon" ${REMST==='working'?'disabled':''}>${REMST==='working'?'Turning on…':'Turn on reminders'}</button></div>`;
+  else b=`<label class="sw"><input type="checkbox" id="remhello" ${R.hello?'checked':''}> Evening hello from ${n}</label>
+   ${R.hello?`<div class="row" style="justify-content:space-between"><label for="remtime">At</label><input type="time" id="remtime" value="${R.time}" style="min-height:44px;font:inherit;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);padding:0 10px"></div><p class="fine">Only on days you haven't opened Moonling yet.</p>`:''}
    <label class="sw"><input type="checkbox" id="remper" ${R.period?'checked':''}> The day before my period might start</label>
    <p class="fine">${R.period?'This one reveals a date: its text and time wait on the Moonling server until it is sent, then they are deleted.':'Reminders never mention your cycle unless you turn this on.'}</p>
-   <div class="row"><button class="btn sm alt" data-act="remoff">Turn off reminders</button></div>`;
+   <p class="fine">Gift notifications are in the Friends tab.</p>`}
  return`<div class="card"><h3>Reminders</h3>${b}</div>`}
 const ALLF=()=>{const r=realFriends();return r.length||ONLINE?r:FR};
 const hasReal=()=>FRR.length>0;
@@ -1314,6 +1317,7 @@ function renderFriends(n){
     <div class="row"><button class="btn sm alt" data-act="vibe" data-v="${fr.id}" ${(S.vibes[V]||[]).includes(fr.id)||!S.creature?'disabled':''}>${ic('heart')}${(S.vibes[V]||[]).includes(fr.id)?'Vibes sent':'Good vibes'}</button>
     <button class="btn sm alt" data-act="give" data-v="${fr.id}" ${(S.gave[V]||[]).includes(fr.id)||!S.creature||!afford({[fr.wish]:1})?'disabled':''}>${ic(fr.wish)}${(S.gave[V]||[]).includes(fr.id)?'Sent':'Send 1 '+fr.wish}</button></div>
     <span class="hint">Wishes for ${fr.wish}</span></div></div>`).join('')}</div>`}
+  ${friendNotifCard()}
   <div class="card"><h3>Your privacy</h3>
    <label class="sw"><input type="checkbox" id="share" ${S.share?'checked':''}> Show friends my moonling's mode</label>
    <p class="hint">${S.share?'Friends see a mode like Cozy mode or Gathering mode. Never your dates, symptoms or flow.':'Friends see your moonling, its outfit and its wish. Nothing about your cycle. Turn this on to let them know when you\'re in Cozy mode.'}</p>
@@ -1357,7 +1361,8 @@ const ACT={
  impCancel:()=>{IMP=null},
  impGo:()=>{if(IMP&&IMP.plan)impApply()},
  impFrom:()=>{IMP=null;location.hash='cycle';setTimeout(()=>{const c=[...document.querySelectorAll('#cyclec .card h3, .card h3')].find(h=>h.textContent==='Bring your history');c&&c.scrollIntoView({block:'center'})},200)},
- remon:()=>{remOn()},
+ remon:()=>{remOn({hello:true})},
+ remonGift:()=>{remOn({gifts:true,hello:rem().on?rem().hello:false})},
  remoff:()=>{remOff()},
  remno:()=>{S.remAsk=1;toast('No problem. You can turn reminders on in the Cycle tab.')},
  logopen:()=>{LOGOPEN=!LOGOPEN;if(!LOGOPEN)TEDIT=false},
@@ -1487,8 +1492,9 @@ let tick=0;
 document.addEventListener('change',e=>{
  if(e.target.id==='impf'&&e.target.files[0]){impFile(e.target.files[0]);return}
  if(e.target.id==='remtime'&&e.target.value){S.rem={...rem(),time:e.target.value};save();return}
- if(e.target.id==='remper'){S.rem={...rem(),period:e.target.checked};save();render();return}
- if(e.target.id==='remgift'){S.rem={...rem(),gifts:e.target.checked};save();if(SBC&&ME)SBC.from('push_subs').update({gifts:e.target.checked,updated_at:new Date().toISOString()}).eq('user_id',ME).then(()=>{},()=>{});return}
+ if(e.target.id==='remper'){S.rem={...rem(),period:e.target.checked};save();remMaybeOff();render();return}
+ if(e.target.id==='remhello'){S.rem={...rem(),hello:e.target.checked};lastRem='';save();remMaybeOff();render();return}
+ if(e.target.id==='remgift'){S.rem={...rem(),gifts:e.target.checked};save();if(SBC&&ME)SBC.from('push_subs').update({gifts:e.target.checked,updated_at:new Date().toISOString()}).eq('user_id',ME).then(()=>{},()=>{});remMaybeOff();render();return}
 if(e.target.id==='share'){S.share=e.target.checked;save();render()}
  else if(e.target.dataset.k){S.track={...S.track,[e.target.dataset.k]:e.target.checked};save();render()}});
 document.addEventListener('submit',e=>{if(e.target.id==='impPwF'){e.preventDefault();const v=$('#impPw').value;if(v)impPw(v);return}if(e.target.id!=='addF')return;e.preventDefault();const code=FCODE.trim();if(!SBC||!code)return;
