@@ -840,7 +840,7 @@ function drawCr(g,o,x,y){const fx=g.fx,t=REDUCE?0:tick,pet=o.pet;
  if(fx==='glow'&&t%8<4)[[x-1,y+4],[x+16,y+9]].forEach(([a,d])=>rect(a,d,1,1,'#fff6c2'));
  if(pet&&(fx||g.pal>=SHINY))for(let k=0;k<7;k++){const an=k*0.9+t*.35,r=10+(t+k)%3,sx=x+8+Math.round(Math.cos(an)*r),sy=y+10+Math.round(Math.sin(an)*r*.85),c=['#fff6c2','#ffd23f','#ffffff'][k%3];
   if((t+k)%3)rect(sx,sy,1,1,c);else{rect(sx,sy-1,1,3,c);rect(sx-1,sy,3,1,c)}}}
-const giftWaiting=()=>S.creature&&V===TODAY&&!S.gifts[V]&&!locked(here)&&!DECO;
+const giftWaiting=()=>S.creature&&V===TODAY&&!S.gifts[V]&&info(V).ph==='period'&&!info(V).cozy&&!locked(here)&&!DECO;
 const giftPos=()=>{const P=PLACES[here],[x,y]=P.pos,f=invited(here);let gx=f?x-11:x+18;if(gx>55)gx=x-11;if(gx<1)gx=x+18;return[Math.max(1,Math.min(55,gx)),Math.min(39,y+8)]};
 function draw(){
  if(!PLACES[here])here='bedroom';
@@ -1162,8 +1162,8 @@ function renderWardrobe(n){
  const sg=stage(),left=sg===0?1:3-sorted().filter(x=>x>S.creature.born&&x<=V).length;
  $('#wardc').innerHTML=`<div class="card big"><img class="r${rar(g)}" src="${crURL(g,{mood:'happy',outfit:S.wear,stage:sg})}" alt="${n} wearing ${S.wear?OUTFITS[S.wear].name:'nothing extra'}"><div style="display:grid;gap:8px"><h2 style="font-size:clamp(32px,5vw,44px)">${n}</h2><p>${rarTag(g)}</p><p class="hint">${describe(g)} ${rar(g)===2?'About 1 in 33 eggs.':rar(g)===1?'About 1 in 8 eggs.':''}</p><p><b>${STAGE[sg]}</b> · ${sg===2?'gathers extra honey now':sg===0?'grows up when your next period starts':`grown up after ${left} more cycle${left===1?'':'s'}`}</p><p>${S.wear?'Wearing the '+OUTFITS[S.wear].name.toLowerCase():'No outfit on'}</p>
    <div class="res" style="font-size:18px"><span>${ic('petals','petals')}${S.res.petals} kindness petals</span></div></div></div>
-  <div class="card"><h3>Outfits</h3><p class="hint">Tap one to put it on, tap again to take it off. Outfits come from daily gifts, knitting and the tea house.</p>
-   <div class="ward">${OUTIDS.map(k=>{const own=S.outfits.includes(k);return`<button data-act="wear" data-v="${k}" aria-pressed="${S.wear===k}" ${own?'':'disabled'}><img src="${own?crURL(g,{mood:'happy',outfit:k}):icURL('gift',{r:'#6d5a70',w:'#8a7a8e'})}" alt="">${own?OUTFITS[k].name:SHOP[k]?'Tea house':KNIT[k]?'Knit it':'Daily gift'}</button>`}).join('')}</div></div>
+  <div class="card"><h3>Outfits</h3><p class="hint">Tap one to put it on, tap again to take it off. Outfits come from period gifts, knitting and the tea house.</p>
+   <div class="ward">${OUTIDS.map(k=>{const own=S.outfits.includes(k);return`<button data-act="wear" data-v="${k}" aria-pressed="${S.wear===k}" ${own?'':'disabled'}><img src="${own?crURL(g,{mood:'happy',outfit:k}):icURL('gift',{r:'#6d5a70',w:'#8a7a8e'})}" alt="">${own?OUTFITS[k].name:SHOP[k]?'Tea house':KNIT[k]?'Knit it':'Period gift'}</button>`}).join('')}</div></div>
   <div class="card"><h3>Decorations</h3><p class="hint">Place your things in any room and drag them where you like.</p>
    <div class="ward">${DECOR.map(k=>{const own=S.decor.includes(k),d=own&&dp(k);return`<div class="${own?'':'lock'}"><img src="${icURL(k)}" alt="">${SHOP[k].n}<span class="hint">${own?(d.r?'In the '+PLACE[d.r].n.toLowerCase():'Put away'):SHOP[k].cost+' petals'}</span></div>`}).join('')}</div>
    <div class="row"><button class="btn" data-act="decoGo" ${S.decor.length?'':'disabled'}>${ic('house')}Decorate the house</button></div>
@@ -1302,7 +1302,7 @@ const ACT={
  give:v=>{const fr=ALLF().find(f=>f.id===v);if(!fr||!fr.wish||!afford({[fr.wish]:1}))return;pay({[fr.wish]:1});S.gave[V]=[...(S.gave[V]||[]),v];gain({petals:2});if(fr.real)sbSend(v,'gift',fr.wish);toast(fr.name+' got 1 '+fr.wish+'. +2 petals')},
  sym:v=>{const l=log(V);S.logs[V]={...l,sym:l.sym.includes(v)?l.sym.filter(s=>s!==v):[...l.sym,v]}},
  care:v=>{if(!afford(CARE[v].cost))return;ASK=v},
- gift:()=>{if(S.gifts[V]||V!==TODAY||!S.creature)return;const i=info(V),n=NAME(),r=Math.random();let msg;
+ gift:()=>{if(S.gifts[V]||V!==TODAY||!S.creature||info(V).ph!=='period'||info(V).cozy)return;const i=info(V),n=NAME(),r=Math.random();let msg;
   const outs=GIFT_OUTFITS.filter(k=>!S.outfits.includes(k)),decs=DECOR.filter(k=>!S.decor.includes(k));
   if(outs.length&&r<.22){const k=outs[Math.floor(Math.random()*outs.length)];S.outfits.push(k);msg=`Inside: a ${OUTFITS[k].name.toLowerCase()}! Try it on in the Wardrobe.`}
   else if(decs.length&&r<.44){const k=decs[Math.floor(Math.random()*decs.length)],d=dp(k);S.decor.push(k);S.dpos[k]=d;msg=`Inside: a ${SHOP[k].n.toLowerCase()}!`+(d.r?` It's in the ${PLACE[d.r].n.toLowerCase()}.`:' Bring it into a room with Decorate.')}
