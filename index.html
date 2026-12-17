@@ -584,7 +584,7 @@ function realFriends(){return FRR.map(p=>({id:p.id,real:true,name:(p.mname||'A m
  decor:Array.isArray(p.decor)?p.decor.filter(x=>typeof x==='string'):[],wish:['berries','wool','honey'].includes(p.wish)?p.wish:null,stage:cInt(p.stage,0,2),wear:typeof p.wear==='string'&&OUTFITS[p.wear]?p.wear:undefined}))}
 const ONLINE=!!SB.url&&!window.claude; /* the home-screen app: real friends only, no examples */
 /* ---- reminders (phone notifications, sent by the Moonling server) ---- */
-const REM_READY=false; /* switched on once the Supabase sender is set up */
+const REM_READY=true; /* the Supabase sender is set up */
 const VAPID='BKDIfc3WI5rjusjLBER08qwL9SJ35SrCDBRsVSVXZWzYdmDS9Cck6iiT9RkQoaRo8MKAwRIoyJwUUAoweDVd6n0';
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
