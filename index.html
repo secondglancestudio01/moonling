@@ -662,8 +662,8 @@ async function sbInit(){if(!SB.url||!SB.key||window.claude||SBC)return;SBST='con
   lastProf='';await sbProfile();await sbRefresh();SBST='on';remSoon()}
  catch(e){console.warn('friends offline',e);SBST='err';SBC=null}
  softRender()}
-function profDoc(){const i=info(TODAY);const ph=i.ph==='late'?'lut':i.ph;
- return{mname:S.creature?S.creature.name.slice(0,24):'',look:S.creature?S.creature.g:{},stage:S.creature?stage():0,wear:S.wear&&S.wear.length<=20?S.wear:null,
+function profDoc(){const i=info(TODAY);const ph=i.ph==='late'?'lut':i.ph;const v0=V;V=TODAY;const sg=S.creature?stage():0;V=v0;
+ return{mname:S.creature?S.creature.name.slice(0,24):'',look:S.creature?S.creature.g:{},stage:sg,wear:S.wear&&S.wear.length<=20?S.wear:null,
   decor:(S.decor||[]).filter(x=>typeof x==='string').slice(0,12),wish:S.wish?S.wish.k:null,mode:S.share&&['period','foll','ovul','lut'].includes(ph)?ph:null}}
 async function sbProfile(){if(!SBC||!ME)return;const d=profDoc(),j=JSON.stringify(d);if(j===lastProf)return;
  const r=await SBC.from('profiles').update({...d,updated_at:new Date().toISOString()}).eq('id',ME);if(!r.error)lastProf=j}
@@ -867,7 +867,7 @@ function draw(){
  if(S.creature){
   const [x,y]=P.pos,bob=b&&!REDUCE?1:0;
   if(!away())drawCr(S.creature.g,{mood:hurt()?'low':mood(i,l),blanket:here==='bedroom'&&(S.care[V]||[]).includes('blanket'),outfit:S.wear,stage:stage(),pet:Date.now()<petUntil},x,y+bob);
-  const f=invited(here);if(f&&P.fpos)drawCr(f.g,{mood:'happy'},P.fpos[0],P.fpos[1]+(bob?0:1));
+  const f=invited(here);if(f&&P.fpos)drawCr(f.g,{mood:'happy',outfit:f.wear,stage:f.real?f.stage:undefined},P.fpos[0],P.fpos[1]+(bob?0:1));
   if(hurt()&&!away()){const [hx,hy]=[x+11,y+10+bob];rect(hx,hy,4,3,'#fff6e8');rect(hx+1,hy+1,2,1,'#f07a9a');rect(hx,hy,4,1,'#e8d8c8')}
   if(away()){/* a little note left behind */rect(x+5,y+11,7,6,'#5a3a2a');rect(x+6,y+12,5,4,'#fff6e8');rect(x+7,y+13,3,1,'#b8a8b8');rect(x+7,y+15,2,1,'#b8a8b8');rect(x+10,y+11,1,1,'#f07a9a')}
   if(giftWaiting()){const [gx,gy]=giftPos(),hop=b&&!REDUCE?-1:0;rect(gx+1,gy+8,7,1,'rgba(0,0,0,.25)');iconPx('gift').forEach(([a,d,col])=>rect(gx+a,gy+d+hop,1,1,col));if(b)[[gx-2,gy+1],[gx+9,gy+3]].forEach(([a,d])=>{rect(a,d-1,1,3,'#fff6c2');rect(a-1,d,3,1,'#fff6c2')})}
@@ -895,7 +895,7 @@ function drawEgg(){const c=$('#eggc'),e=c.getContext('2d'),rr=rar(S.egg);e.clear
 function inviteRow(p){const f=invited(p);
  if(f)return`<p class="done">${esc(f.name)}${f.real?' is':'\'s moonling is'} here with you</p>`;
  const fl=ALLF();if(!fl.length)return'';
- return`<div class="row"><span class="hint">Invite a friend:</span>${fl.map(fr=>`<button class="btn sm alt" data-act="invite" data-v="${fr.id}"><img class="ic" src="${crURL(fr.g,{mood:'happy'})}" alt="">${esc(fr.name)}</button>`).join('')}</div>`}
+ return`<div class="row"><span class="hint">Invite a friend:</span>${fl.map(fr=>`<button class="btn sm alt" data-act="invite" data-v="${fr.id}"><img class="ic" src="${crURL(fr.g,{mood:'happy',outfit:fr.wear,stage:fr.real?fr.stage:undefined})}" alt="">${esc(fr.name)}</button>`).join('')}</div>`}
 function cozyPanel(i,n){
  const back='<button class="btn sm alt" data-act="cozy" data-v="">Close</button>';
  if(ACTV==='stars'){const dn=did(V,'stars'),C=dn&&CONST.find(c=>c.n===S.found_const)||CONST[S.starbook.length%CONST.length];
