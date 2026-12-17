@@ -1018,6 +1018,61 @@ function savePdays(set){const days=[...set].sort(),runs=[];
  days.forEach(d=>{const r=runs[runs.length-1];if(r&&diff(d,r[1])<=2)r[1]=d;else runs.push([d,d])});
  const old=S.lens;S.starts=runs.map(r=>r[0]);S.lens={};
  runs.forEach(([a,b])=>{if(b<TODAY||old[a])S.lens[a]=diff(b,a)+1})}
+/* ---- import from another app (read on this phone, nothing is uploaded) ---- */
+let IMP=null; /* {step:'pw'|'preview'|'busy'|'err', file, msg, plan} */
+const MV_SYM={cramps:'cramps',headache:'headache',bloating:'bloating',tenderness:'breasts',fatigue:'tired',acne:'acne',backache:'backache',nausea:'nausea',insomnia:'sleepless',cravings:'cravings','hot flashes':'flush'};
+const MV_MOOD={happy:'happy',calm:'calm',sad:'sad',irritable:'irritable',anxious:'anxious'};
+const isDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=TODAY;
+async function mvDecrypt(buf,pw){const v=new Uint8Array(buf);if(v[0]!==1&&v[0]!==2)throw new Error('version');
+ const te=new TextEncoder(),km=await crypto.subtle.importKey('raw',te.encode(pw),{name:'PBKDF2'},false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:buf.slice(1,17),iterations:v[0]===2?600000:100000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+ const out=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(buf.slice(17,29))},key,buf.slice(29));return JSON.parse(new TextDecoder().decode(out))}
+/* turn a Mooneva backup into Moonling period days and daily logs */
+function mvPlan(b){if(!b||typeof b!=='object'||typeof b.data!=='object'||!b.data)throw new Error('shape');
+ const pdays=new Set(),logs={};let periods=0;
+ if(Array.isArray(b.periods)&&b.periods.length){b.periods.forEach(p=>{if(!p||!isDay(p.startDate))return;const n=Math.max(1,Math.min(15,+p.days||1));
+   const act=Array.isArray(p.activeDays)&&p.activeDays.length?p.activeDays.filter(k=>k>=0&&k<n):[...Array(n).keys()];
+   let any=false;act.forEach(k=>{const d=add(p.startDate,k);if(d<=TODAY){pdays.add(d);any=true}});if(any)periods++})}
+ else{Object.values(b.data).forEach(l=>{if(l&&isDay(l.date)&&['light','medium','heavy'].includes(l.flow))pdays.add(l.date)})}
+ Object.values(b.data).forEach(l=>{if(!l||!isDay(l.date))return;const sym=[],extra=[];
+  (Array.isArray(l.symptoms)?l.symptoms:[]).forEach(x=>{const k=MV_SYM[String(x).toLowerCase()];if(k){if(!sym.includes(k))sym.push(k)}else extra.push(String(x).slice(0,30))});
+  const moods=Array.isArray(l.mood)?l.mood:l.mood?[l.mood]:[];const mood=moods.map(m=>MV_MOOD[m]).find(Boolean);
+  if(moods.includes('tired')&&!sym.includes('tired'))sym.push('tired');
+  const note=[l.notes?String(l.notes).slice(0,500):'',extra.length?'Also: '+extra.join(', '):''].filter(Boolean).join('\n');
+  const flow=['spotting','light','medium','heavy'].includes(l.flow)?l.flow:'none';
+  const e={};if(flow!=='none')e.flow=flow;if(sym.length)e.sym=sym;if(mood)e.mood=mood;if(note)e.note=note;if(l.pillTakenAt)e.took=['pill'];
+  if(Object.keys(e).length)logs[l.date]=e});
+ if(!b.periods||!b.periods.length){const runs=[];[...pdays].sort().forEach(d=>{const r=runs[runs.length-1];if(r&&diff(d,r)<=2)runs[runs.length-1]=d;else runs.push(d)});periods=runs.length}
+ const all=[...pdays,...Object.keys(logs)].sort();
+ if(!pdays.size&&!Object.keys(logs).length)throw new Error('empty');
+ return{pdays:[...pdays],logs,periods,days:Object.keys(logs).length,from:all[0],to:all[all.length-1]}}
+async function impFile(f){IMP={step:'busy',file:f};render();
+ try{if(f.size>50*1024*1024)throw new Error('big');const buf=await f.arrayBuffer(),v=new Uint8Array(buf);
+  const first=v.find(c=>c>32);
+  if(first===123){IMP={step:'preview',plan:mvPlan(JSON.parse(new TextDecoder().decode(buf)))}}
+  else if(v[0]===1||v[0]===2){IMP={step:'pw',buf}}
+  else throw new Error('shape')}
+ catch(e){IMP={step:'err',msg:e.message==='big'?'That file is too big to be a backup.':e.message==='empty'?'That backup has no period dates or logs in it.':'This doesn\'t look like a Mooneva backup. In Mooneva, go to Settings and make a backup, then pick that file.'}}
+ render()}
+async function impPw(pw){const buf=IMP.buf;IMP={step:'busy',buf};render();
+ try{IMP={step:'preview',plan:mvPlan(await mvDecrypt(buf,pw))}}
+ catch(e){IMP={step:'pw',buf,msg:e.message==='empty'?'That backup has no period dates or logs in it.':'That password didn\'t work. It\'s the one you chose when you made the backup in Mooneva.'}}
+ render()}
+function impApply(){const P=IMP.plan,set=new Set();
+ S.starts.forEach(st=>{const n=plen(st);for(let k=0;k<n;k++){const d=add(st,k);if(d<=TODAY)set.add(d)}});
+ P.pdays.forEach(d=>set.add(d));savePdays(set);
+ let added=0;Object.entries(P.logs).forEach(([d,e])=>{const cur=S.logs[d];if(cur&&Object.keys(cur).length)return;S.logs[d]=e;added++});
+ if(!S.anchor)S.anchor=TODAY;IMP=null;save();toast(`Imported ${P.periods} period${P.periods===1?'':'s'} and ${added} logged day${added===1?'':'s'}. Predictions updated.`)}
+function impCard(){const ib=`<input type="file" id="impf" hidden>`;
+ if(!IMP)return`<div class="card"><h3>Bring your history</h3><p class="hint">Coming from Mooneva? Make a backup there (Settings, then Backup), then pick the file here. Your periods, symptoms, moods and notes come over. The file is read on this phone and never uploaded.</p>${ib}<div class="row"><button class="btn sm" data-act="impPick">Import a Mooneva backup</button></div></div>`;
+ if(IMP.step==='busy')return`<div class="card"><h3>Bring your history</h3><p class="hint">Reading your backup…</p></div>`;
+ if(IMP.step==='err')return`<div class="card"><h3>Bring your history</h3><p class="tip">${IMP.msg}</p>${ib}<div class="row"><button class="btn sm" data-act="impPick">Pick another file</button><button class="btn sm alt" data-act="impCancel">Cancel</button></div></div>`;
+ if(IMP.step==='pw')return`<div class="card"><h3>Bring your history</h3><p class="hint">This backup has a password. Type the one you chose in Mooneva.</p>${IMP.msg?`<p class="tip">${IMP.msg}</p>`:''}
+  <form id="impPwF" class="row"><label class="sr" for="impPw">Backup password</label><input id="impPw" type="password" autocomplete="off" style="flex:1 1 160px;min-height:44px;font:inherit;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);padding:0 12px"><button class="btn sm">Open</button><button type="button" class="btn sm alt" data-act="impCancel">Cancel</button></form></div>`;
+ const P=IMP.plan,o={day:'numeric',month:'short',year:'numeric'};
+ return`<div class="card"><h3>Bring your history</h3><p>Found <b>${P.periods} period${P.periods===1?'':'s'}</b> and <b>${P.days} logged day${P.days===1?'':'s'}</b>${P.from?`, from ${fmt(P.from,o)} to ${fmt(P.to,o)}`:''}.</p>
+  <p class="hint">Periods are merged with the ones already here. Days you've already logged in Moonling are kept as they are.</p>
+  <div class="row"><button class="btn sm" data-act="impGo">Import</button><button class="btn sm alt" data-act="impCancel">Cancel</button></div></div>`}
 function recap(i,n){if(i.rhythm||i.ph!=='foll'||i.day>i.P+3)return'';let care=0,self=0,gift=0,cozy=0;
  for(let k=0;k<i.P;k++){const d=add(i.last,k);care+=(S.care[d]||[]).length+(S.petted[d]?1:0)+(S.soaked[d]?1:0);self+=(S.self[d]||[]).length;gift+=S.gifts[d]?1:0;if(hearts(d)>=3)cozy++}
  return`<div class="recap"><p class="px" style="font-size:20px">Period recap</p><p>${n} looked after you for ${i.P} days: ${care} care moment${care===1?'':'s'}, ${self} self-care check-in${self===1?'':'s'}, ${gift} gift${gift===1?'':'s'} opened${cozy?`, and ${cozy} fully cozy day${cozy===1?'':'s'}`:''}.</p><p class="hint">However it went, you got through it. ${n} is ready to gather again.</p></div>`}
@@ -1077,7 +1132,7 @@ function render(){if(!ONB&&S.hurt)checkHeal();
  else btns=`<button class="btn" data-act="start">${V===TODAY?'My period started today':'Period started this day'}</button>`;
  const real=i.ph==='period'&&!i.cozy,pill=md==='bc'?`<button class="btn ${(l.took||[]).includes('pill')?'':'alt'}" data-act="took" data-v="pill">${(l.took||[]).includes('pill')?'Pill taken ✓':'I took my pill'}</button>`:'';
  $('#trk').innerHTML=`<p class="lab">${md==='preg'?'Tracking paused':'Cycle · '+(i.ph==='none'||i.rhythm?'not started':'average '+i.L+' days')} <span class="modetag">${MODES[md].tag}</span></p><h2>${h}</h2><p class="sub">${sub}</p>${bar}${phs?`<div class="phs">${phs}</div>`:''}
-  <div class="row">${btns}${pill}${md!=='preg'&&!S.cozy[V]?'':`<button class="btn alt" data-act="cozyday">${S.cozy[V]?'Undo cozy day':'I need a cozy day'}</button>`}${md==='preg'?'':'<button class="btn alt" data-act="pedit">Edit period dates</button>'}</div>
+  <div class="row">${btns}${pill}${md!=='preg'&&!S.cozy[V]?'':`<button class="btn alt" data-act="cozyday">${S.cozy[V]?'Undo cozy day':'I need a cozy day'}</button>`}${md==='preg'?'':'<button class="btn alt" data-act="pedit">Edit period dates</button>'}${md!=='preg'&&!S.starts.length?'<button class="btn alt" data-act="impFrom">Import from Mooneva</button>':''}</div>
   <p class="fine">Predictions are estimates from your logged cycles, not medical advice or birth control. History and patterns are in the Cycle tab.</p>
   <div class="row"><button class="btn alt sm" data-act="reset">${resetArm?'Tap again to erase everything':'Start over'}</button></div>`;
  /* log */
@@ -1200,6 +1255,7 @@ function renderCycle(n){
    ${S.mode==='preg'?'':`<div class="row" style="justify-content:space-between"><span>Usual period length</span><span class="stepper"><button class="nb" data-act="usual" data-v="P:-1" aria-label="Shorter">−</button><b>${S.usualP||5}</b><button class="nb" data-act="usual" data-v="P:1" aria-label="Longer">+</button></span></div>
    <div class="row" style="justify-content:space-between"><span>Usual cycle length</span><span class="stepper"><button class="nb" data-act="usual" data-v="L:-1" aria-label="Shorter">−</button><b>${S.usualL||28}</b><button class="nb" data-act="usual" data-v="L:1" aria-label="Longer">+</button></span></div>
    <p class="fine">Used until you've logged a few cycles. After that, Moonling learns from your own dates.</p>`}</div>
+  ${impCard()}
   ${remCard()}
   <div class="card"><h3>Your data</h3><p class="hint">Your cycle data stays in this browser on this device. If you add friends, they only see your moonling, its outfit and its wish.</p>
    <div class="row"><button class="btn sm" data-act="sum">${SUM?'Hide summary':'Summary for a doctor'}</button><button class="btn sm alt" data-act="dl">Download my data</button></div>
@@ -1283,6 +1339,10 @@ const ACT={
  lset:v=>{const[k,x]=v.split(':'),l=log(V);S.logs[V]={...l,[k]:l[k]===x&&k!=='flow'?undefined:x}},
  took:v=>{const l=log(V),t=l.took||[];S.logs[V]={...l,took:t.includes(v)?t.filter(x=>x!==v):[...t,v]}},
  tedit:()=>{TEDIT=!TEDIT},
+ impPick:()=>{const f=$('#impf');if(f)f.click()},
+ impCancel:()=>{IMP=null},
+ impGo:()=>{if(IMP&&IMP.plan)impApply()},
+ impFrom:()=>{IMP=null;location.hash='cycle';setTimeout(()=>{const c=[...document.querySelectorAll('#cyclec .card h3, .card h3')].find(h=>h.textContent==='Bring your history');c&&c.scrollIntoView({block:'center'})},200)},
  remon:()=>{remOn()},
  remoff:()=>{remOff()},
  remno:()=>{S.remAsk=1;toast('No problem. You can turn reminders on in the Cycle tab.')},
@@ -1411,12 +1471,13 @@ $('#nameF').addEventListener('submit',e=>{e.preventDefault();const nm=$('#hName'
 
 let tick=0;
 document.addEventListener('change',e=>{
+ if(e.target.id==='impf'&&e.target.files[0]){impFile(e.target.files[0]);return}
  if(e.target.id==='remtime'&&e.target.value){S.rem={...rem(),time:e.target.value};save();return}
  if(e.target.id==='remper'){S.rem={...rem(),period:e.target.checked};save();render();return}
  if(e.target.id==='remgift'){S.rem={...rem(),gifts:e.target.checked};save();if(SBC&&ME)SBC.from('push_subs').update({gifts:e.target.checked,updated_at:new Date().toISOString()}).eq('user_id',ME).then(()=>{},()=>{});return}
 if(e.target.id==='share'){S.share=e.target.checked;save();render()}
  else if(e.target.dataset.k){S.track={...S.track,[e.target.dataset.k]:e.target.checked};save();render()}});
-document.addEventListener('submit',e=>{if(e.target.id!=='addF')return;e.preventDefault();const code=FCODE.trim();if(!SBC||!code)return;
+document.addEventListener('submit',e=>{if(e.target.id==='impPwF'){e.preventDefault();const v=$('#impPw').value;if(v)impPw(v);return}if(e.target.id!=='addF')return;e.preventDefault();const code=FCODE.trim();if(!SBC||!code)return;
  if(code.replace('-','').toUpperCase()===MYCODE){toast('That\'s your own code. Ask your friend for theirs.');return}
  SBC.rpc('add_friend',{friend_code:code}).then(async r=>{if(r.error||!r.data){toast('Couldn\'t add them. Check your internet.');return}
   if(!r.data.ok){toast(r.data.error==='not_found'?'No moonling has that code. Check it and try again.':r.data.error==='self'?'That\'s your own code.':'Couldn\'t add them.');return}
